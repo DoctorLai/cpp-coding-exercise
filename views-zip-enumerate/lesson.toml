@@ -1,0 +1,52 @@
+title = "Enumerate with std::views::zip"
+summary = "Pair every character of a string with its index by zipping `std::views::iota(0)` with the string, and pass each pair to a `std::function` callback."
+category = "stl"
+level = "intermediate"
+standard = "C++23"
+tags = ["std::views::zip", "std::views::iota", "structured bindings", "std::function", "std::string_view"]
+args = ["1234", "ABCD"]
+
+learn = [
+  "How `std::views::zip` walks several ranges in lockstep and stops at the end of the shortest one.",
+  "How an unbounded `std::views::iota(0)` supplies indices on demand.",
+  "How structured bindings unpack each zipped element into named variables.",
+  "How `std::function` stores any callable with a matching signature, and what happens when it is empty.",
+]
+
+explanation = '''
+`std::views::zip(a, b)` (C++23) produces tuple-like elements that pair the i-th element of `a` with the i-th element of `b`, and it stops as soon as either range runs out. Zipping the endless sequence `std::views::iota(0)` with a string therefore yields exactly one `(index, character)` pair per character, much like Python's `enumerate`. The structured binding `const auto& [index, character]` gives the two halves names.
+
+`enumerate` hands each pair to a callback of type `std::function<void(pair)>`. A `std::function` can hold any callable with that signature: the free function `default_callback`, a lambda, or a function object. Each pair is converted to `std::pair<size_t, char>` on the way, so the `int` index from `iota(0)` becomes a `size_t`.
+
+`main` enumerates every command-line argument with a lambda. Without arguments it prints a usage message to standard error, enumerates the string `"default string"` with `default_callback`, and still exits with status 0 so that `make run` succeeds.
+'''
+
+pitfalls = [
+  "Calling an empty `std::function` throws `std::bad_function_call`. `enumerate` has no default for its callback, so forgetting the argument is a compile error rather than an exception at run time.",
+  "`std::views::iota(0)` produces `int` indices, which would overflow for ranges with more than `INT_MAX` elements; `std::views::iota(std::size_t{0})` avoids that and the mixed signedness.",
+  "`std::function` erases the callable's type, which costs an indirect call and possibly a heap allocation. A template parameter keeps the call inlinable.",
+  "A zip view refers to the underlying ranges, so keep the string alive for as long as the view is used.",
+]
+
+exercises = [
+  "Rewrite `enumerate` with C++23 `std::views::enumerate(str)`, which yields each index and element directly.",
+  "Add an overload of `enumerate` that returns a `std::vector<std::pair<std::size_t, char>>` instead of calling a callback, and compare the two interfaces.",
+  "Replace `std::function<void(pair)>` with a constrained template parameter such as `std::invocable<pair> auto&& callback`.",
+  "Zip three ranges, for example the indices, the characters, and their character codes from a `std::views::transform`, and print three columns.",
+]
+
+[[references]]
+title = "std::ranges::zip_view (cppreference)"
+url = "https://en.cppreference.com/cpp/ranges/zip_view"
+
+[[references]]
+title = "std::ranges::iota_view (cppreference)"
+url = "https://en.cppreference.com/cpp/ranges/iota_view"
+
+[[references]]
+title = "std::ranges::enumerate_view (cppreference)"
+url = "https://en.cppreference.com/cpp/ranges/enumerate_view"
+
+[[references]]
+title = "std::function (cppreference)"
+url = "https://en.cppreference.com/cpp/utility/functional/function"

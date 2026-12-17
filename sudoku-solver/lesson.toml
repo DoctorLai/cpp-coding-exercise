@@ -1,0 +1,52 @@
+title = "Sudoku Solver with Bitmasks and Backtracking"
+summary = "Solve Sudoku with depth-first search, 9-bit candidate masks, and the most-constrained-cell heuristic."
+category = "algorithms"
+level = "advanced"
+standard = "C++17"
+tags = ["backtracking", "depth-first search", "bitmasks", "MRV heuristic", "std::optional", "std::array"]
+args = ["53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79"]
+
+learn = [
+  "How to record the digits used in each row, column, and box as bits of a `uint16_t`, so that checking a placement costs three bitwise ANDs.",
+  "How depth-first search with backtracking explores choices and undoes them.",
+  "Why branching on the empty cell with the fewest candidates (the minimum remaining values heuristic) shrinks the search dramatically.",
+  "Bit tricks for visiting set bits: `mask & -mask` isolates the lowest set bit, and `mask & (mask - 1)` clears it.",
+  "How `std::optional` reports parse failures without exceptions or sentinel values.",
+]
+
+explanation = '''
+The board is an 81-character string read row by row, with digits for the given cells and `.` or `0` for empty ones. `SudokuState` stores the cells together with three arrays of bitmasks: bit `d` of `row_mask[r]` is set when digit `d` already appears in row `r`, and likewise for the columns and the 3×3 boxes, where `box_index(row, col) = (row / 3) * 3 + col / 3`.
+
+With those masks, `place_digit` checks a placement in constant time and records it by setting one bit in each of the three masks, and `remove_digit` clears the same bits when the search backtracks. The candidates for a cell are the digits used in none of its three units: `kAllDigitsMask & ~(row | col | box)`, where `kAllDigitsMask = 0x03FE` has bits 1 to 9 set.
+
+`solve_dfs` first calls `choose_next_cell`, which scans the empty cells for the one with the fewest candidates. A cell with no candidates proves that the current board is a dead end, so the search backtracks at once, and a cell with exactly one candidate is chosen immediately. When no empty cell is left, the board is a solution. Otherwise the solver tries each candidate in turn: it isolates the lowest set bit with `mask & -mask`, places that digit, recurses, removes the digit again, and clears the bit with `mask & (mask - 1)`.
+
+By default the solver keeps searching after the first solution, which also proves that a puzzle's solution is unique; an optional second argument limits how many solutions are collected. The helper functions live in an anonymous namespace, which gives them internal linkage.
+'''
+
+pitfalls = [
+  "Without a limit the solver collects every solution. A nearly empty board has astronomically many, so pass a limit such as `2` when experimenting with sparse puzzles.",
+  "Arithmetic on `uint16_t` promotes to `int`, so `~bit` is a negative `int`, not a 16-bit mask. The explicit `static_cast<uint16_t>` calls bring each result back to 16 bits and make the intended width obvious.",
+  "`parse_board` rejects boards whose given digits conflict, but a board without conflicts can still have no solution; the program then prints `No solutions found.`",
+  "The recursion is at most 81 levels deep, so the stack is safe here; searches over much larger problems may need an explicit stack.",
+]
+
+exercises = [
+  "Replace `popcount16` and the digit-finding loop with `std::popcount` and `std::countr_zero` from `<bit>` (C++20).",
+  "Print each solution as a 9×9 grid with separators between the 3×3 boxes.",
+  "Count the search nodes visited, then make `choose_next_cell` pick the first empty cell instead and compare the counts.",
+  "Generate puzzles: start from a solved grid and remove clues one at a time while the solver, run with a limit of 2, still finds exactly one solution.",
+  "Before branching, repeatedly fill every cell that has exactly one candidate, and measure how much that shrinks the search.",
+]
+
+[[references]]
+title = "Sudoku solving algorithms (Wikipedia)"
+url = "https://en.wikipedia.org/wiki/Sudoku_solving_algorithms"
+
+[[references]]
+title = "Standard library header <bit> (cppreference)"
+url = "https://en.cppreference.com/cpp/header/bit"
+
+[[references]]
+title = "std::optional (cppreference)"
+url = "https://en.cppreference.com/cpp/utility/optional"

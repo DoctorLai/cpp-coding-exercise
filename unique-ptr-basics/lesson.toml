@@ -1,0 +1,54 @@
+title = "std::unique_ptr Basics"
+summary = "Express exclusive ownership with `std::unique_ptr`: create objects with `std::make_unique`, borrow them through references, and transfer them with `std::move`."
+category = "memory"
+level = "beginner"
+standard = "C++14"
+tags = ["std::unique_ptr", "std::make_unique", "std::move", "RAII", "ownership"]
+
+learn = [
+  "How RAII ties a resource to an object's lifetime: acquire it in the constructor, release it in the destructor.",
+  "How to create owned objects with `std::make_unique` and return them from factory functions.",
+  "The difference between borrowing (`const Resource&`) and taking ownership (`std::unique_ptr<Resource>` by value).",
+  "What `std::move` does to a `std::unique_ptr`, and why the moved-from pointer is guaranteed to be empty.",
+]
+
+explanation = '''
+`Resource` prints a message when it is acquired and when it is released, so the output shows exactly when each object lives and dies. A `std::unique_ptr<Resource>` is the only owner of its `Resource`: when the `unique_ptr` is destroyed, it deletes the object. Because a `unique_ptr` cannot be copied, there is never any doubt about who is responsible for the deletion.
+
+`make_resource` is a factory that returns ownership. `std::make_unique<Resource>(id)` allocates and constructs the object in one step, so no raw `new` appears in the code, and returning the `unique_ptr` by value moves it to the caller.
+
+The function signatures document ownership. `inspect_resource(const Resource&)` only borrows: the caller keeps ownership, and the function cannot delete the object. `consume_resource(std::unique_ptr<Resource>)` takes the pointer by value, so the caller must hand over ownership explicitly with `std::move`. The resource is destroyed when the parameter `res` goes out of scope at the end of the function, which is why `Resource 1 released` is printed before `r2 no longer owns the resource`.
+
+`auto r2 = std::move(r1);` transfers ownership from `r1` to `r2`. `std::move` itself moves nothing; it is a cast that lets the move constructor be selected. Unlike most moved-from objects, a moved-from `std::unique_ptr` is guaranteed to be null, so the program can test `if (!r1)`.
+'''
+
+pitfalls = [
+  "Dereferencing a moved-from `unique_ptr` is undefined behavior. It is null, so test it before use.",
+  'A `std::unique_ptr` cannot be copied: `auto r3 = r2;` fails with a "use of deleted function" error. That error is the feature, because it stops two owners from deleting the same object.',
+  "Take `const Resource&` or `Resource*` when a function only uses the object. A `const std::unique_ptr<Resource>&` parameter ties the function to one ownership policy for no benefit.",
+  "`release()` gives up ownership without deleting the object. Unless something else takes ownership of the returned raw pointer, the object leaks, and LeakSanitizer reports it.",
+]
+
+exercises = [
+  "Add `auto r3 = r2;`, read the compiler error, and then fix the line with `std::move`.",
+  "Store several resources in a `std::vector<std::unique_ptr<Resource>>` and observe when each one is released.",
+  "Give a `unique_ptr` a custom deleter that logs before deleting, for example `std::unique_ptr<Resource, decltype(&log_and_delete)>`.",
+  "Call `r1.release()` instead of moving and run the default AddressSanitizer build to see the leak report; then fix the leak.",
+  "Write `std::unique_ptr<Resource> upgrade(std::unique_ptr<Resource> r)` that takes ownership, uses the resource, and returns ownership to the caller.",
+]
+
+[[references]]
+title = "std::unique_ptr (cppreference)"
+url = "https://en.cppreference.com/cpp/memory/unique_ptr"
+
+[[references]]
+title = "std::make_unique (cppreference)"
+url = "https://en.cppreference.com/cpp/memory/unique_ptr/make_unique"
+
+[[references]]
+title = "C++ Core Guidelines R.32: Take a unique_ptr<widget> parameter to express that a function assumes ownership of a widget"
+url = "https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#rr-uniqueptrparam"
+
+[[references]]
+title = "GotW #91 Solution: Smart Pointer Parameters (Herb Sutter)"
+url = "https://herbsutter.com/2013/06/05/gotw-91-solution-smart-pointer-parameters/"

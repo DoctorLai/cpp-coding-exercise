@@ -1,0 +1,53 @@
+title = "Interfaces with Virtual Functions"
+summary = "Define an abstract `Shape` interface with a pure virtual function and use it polymorphically through `std::unique_ptr<Shape>`."
+category = "oop"
+level = "beginner"
+standard = "C++14"
+tags = ["virtual functions", "abstract classes", "override", "virtual destructor", "polymorphism", "std::unique_ptr"]
+
+learn = [
+  "How a pure virtual function (`= 0`) turns a class into an abstract interface that cannot be instantiated.",
+  "How derived classes implement the interface, and how `override` lets the compiler check each override.",
+  "Why a polymorphic base class needs a virtual destructor.",
+  "How to own objects of different derived types through `std::unique_ptr<Base>` and call them through the base interface.",
+]
+
+explanation = '''
+`Shape` declares `virtual double area() const = 0;`. The `= 0` makes `area` a pure virtual function, which turns `Shape` into an abstract class: it describes what every shape can do, but it cannot be instantiated itself. That is why the commented-out line `Shape a = new Shape();` would not compile.
+
+`Circle` and `Rectangle` derive publicly from `Shape` and implement `area`. The `override` specifier asks the compiler to verify that each function really overrides a virtual function of a base class. If the signature differed, even only by a missing `const`, compilation would fail instead of silently declaring a new, unrelated function.
+
+`main` stores the shapes as `std::unique_ptr<Shape>`. The call `shapes[i]->area()` is dispatched at run time to `Circle::area` or `Rectangle::area` according to the actual type of each object, typically through a table of function pointers called the vtable. When the `unique_ptr`s go out of scope they delete the objects through a `Shape*`. That is well defined only because `Shape` has a virtual destructor; without one, deleting a `Circle` through a `Shape*` is undefined behavior.
+'''
+
+pitfalls = [
+  "Deleting a derived object through a base-class pointer is undefined behavior unless the base destructor is virtual. Give every polymorphic base class a public virtual destructor, or a protected non-virtual one.",
+  "Without `override`, a signature mismatch such as a missing `const` declares a new function, and calls through the base class keep using the base version.",
+  "`Circle(double r)` is not `explicit`, so `Circle c = 5.0;` compiles by implicit conversion. Mark single-argument constructors `explicit` unless you want that conversion.",
+  "Copying a derived object into a base-class value slices off the derived part. Because `Shape` is abstract, such a value cannot even be created.",
+  "`3.14159` is only a rough value of π; C++20 provides `std::numbers::pi` in `<numbers>`.",
+]
+
+exercises = [
+  "Add a `Triangle` class and a pure virtual `perimeter()` that every shape must implement.",
+  "Remove `const` from `Circle::area` and read the error that `override` produces. Then remove `override` as well and compare the error you get instead.",
+  "Replace the C array with `std::vector<std::unique_ptr<Shape>>` and a range-based `for` loop.",
+  "Mark the constructors `explicit` and use `std::numbers::pi` instead of `3.14159`.",
+  "Implement the same program with `std::variant<Circle, Rectangle>` and `std::visit` instead of virtual functions, and compare the two designs.",
+]
+
+[[references]]
+title = "Virtual function specifier (cppreference)"
+url = "https://en.cppreference.com/cpp/language/virtual"
+
+[[references]]
+title = "Abstract classes (cppreference)"
+url = "https://en.cppreference.com/cpp/language/abstract_class"
+
+[[references]]
+title = "override specifier (cppreference)"
+url = "https://en.cppreference.com/cpp/language/override"
+
+[[references]]
+title = "C++ Core Guidelines C.35: A base class destructor should be either public and virtual, or protected and non-virtual"
+url = "https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#rc-dtor-virtual"

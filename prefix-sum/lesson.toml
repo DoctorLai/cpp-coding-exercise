@@ -1,0 +1,59 @@
+title = "Seven Ways to Compute a Prefix Sum"
+summary = "Compute running totals seven different ways, from a plain loop to `std::inclusive_scan`, and learn what each standard algorithm guarantees."
+category = "algorithms"
+level = "beginner"
+standard = "C++17"
+tags = ["std::inclusive_scan", "std::partial_sum", "std::transform", "std::accumulate", "std::for_each", "mutable lambdas"]
+
+learn = [
+  "What a prefix sum (running total) is, and why it makes range-sum queries cheap.",
+  "The difference between `std::partial_sum` and C++17's `std::inclusive_scan`.",
+  "How a `mutable` lambda with an init-capture such as `[n = 0]` keeps state between calls.",
+  "Which algorithms promise to apply a function object in order, and which do not.",
+]
+
+explanation = '''
+The prefix sum of `{1, 2, 3, 4, 5}` is `{1, 3, 6, 10, 15}`: element `i` of the result is the sum of the first `i + 1` inputs. Once it is computed, the sum of any slice `[l, r]` is `prefix[r] - prefix[l - 1]`, an O(1) query, which is why prefix sums appear in so many algorithms.
+
+The file implements the same function seven times and checks every result against the expected vector:
+
+- Method 1 indexes into a pre-sized vector: `prefix_sum[i] = prefix_sum[i - 1] + nums[i]`.
+- Method 2 calls `std::inclusive_scan` (C++17), which may regroup the additions. That freedom is what allows it to run in parallel when given an execution policy.
+- Method 3 calls `std::partial_sum`, the classic algorithm from `<numeric>`, which applies the operation strictly from left to right.
+- Method 4 keeps a running `sum` and calls `push_back` after `reserve`.
+- Method 5 uses `std::transform` with the `mutable` lambda `[n = 0](int num) mutable { return n += num; }`, which carries the running total in its own data member.
+- Method 6 calls `std::accumulate` only for its side effect of pushing every partial total.
+- Method 7 uses `std::for_each` with a lambda that captures `sum` and the output vector by reference.
+
+`assert_equal` throws `std::runtime_error` if any method disagrees, so the program prints `All tests passed!` only when all seven agree.
+'''
+
+pitfalls = [
+  "`std::transform` does not guarantee that the function object is applied in order, and algorithms may copy function objects, so Method 5's stateful lambda relies on behavior the standard does not promise. `std::for_each` does guarantee in-order application.",
+  "Method 6 abuses `std::accumulate` for its side effects. Readers expect `accumulate` to compute a value, so prefer `std::partial_sum` or `std::inclusive_scan`.",
+  "`std::inclusive_scan` may reorder the additions. Integer results are identical, but floating-point results can differ slightly from `std::partial_sum`.",
+  "Running totals stored in `int` overflow quickly; use `long long` for large inputs.",
+]
+
+exercises = [
+  "Add an exclusive prefix sum with `std::exclusive_scan`, whose first element is 0, and print both versions.",
+  "Use the prefix sums to answer several range-sum queries `sum(l, r)` in O(1) each.",
+  "Time `std::inclusive_scan(std::execution::par, ...)` against `std::partial_sum` on ten million elements (link with `-ltbb`).",
+  "Turn `compute_prefix_sum1` into a template that works for any arithmetic type and for `std::array` as well as `std::vector`.",
+]
+
+[[references]]
+title = "std::inclusive_scan (cppreference)"
+url = "https://en.cppreference.com/cpp/algorithm/inclusive_scan"
+
+[[references]]
+title = "std::partial_sum (cppreference)"
+url = "https://en.cppreference.com/cpp/algorithm/partial_sum"
+
+[[references]]
+title = "std::transform and its ordering guarantees (cppreference)"
+url = "https://en.cppreference.com/cpp/algorithm/transform"
+
+[[references]]
+title = "Prefix sum (Wikipedia)"
+url = "https://en.wikipedia.org/wiki/Prefix_sum"

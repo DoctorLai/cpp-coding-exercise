@@ -1,0 +1,56 @@
+title = "Monte Carlo π with Per-Thread RNGs"
+summary = "Estimate π by throwing random points at a unit square, with one independently seeded `std::mt19937_64` engine per thread."
+category = "algorithms"
+level = "intermediate"
+standard = "C++14"
+tags = ["Monte Carlo", "std::mt19937_64", "std::random_device", "std::uniform_real_distribution", "std::thread"]
+args = ["4", "1000000"]
+output_note = "The seed comes from `std::random_device`, so every run prints a slightly different estimate. With one million points the typical error is about 0.0016."
+
+learn = [
+  "How the fraction of random points that land inside a quarter circle estimates π / 4.",
+  "Why random engines must not be shared between threads, and how to seed one engine per thread.",
+  "How `std::uniform_real_distribution` turns raw engine output into numbers in `[0, 1)`.",
+  "How the error of a Monte Carlo estimate shrinks with the square root of the number of samples.",
+]
+
+explanation = '''
+A point `(x, y)` drawn uniformly from the unit square lies inside the quarter circle `x² + y² <= 1` with probability equal to the quarter circle's area, π / 4. Counting the hits among `n` points and computing `4 * hits / n` therefore estimates π.
+
+The program runs `threads` workers (2 by default) over `n` points (one million by default), and the first `n % threads` workers take one extra point. Each worker calls `count_hits`, which owns its own `std::mt19937_64` engine and `std::uniform_real_distribution<double>(0.0, 1.0)`. A random engine carries internal state that changes on every call, so sharing one between threads would be a data race; separate engines need no locking at all.
+
+The engines must also produce different sequences. `main` draws a 64-bit master seed from `std::random_device`, a source of nondeterministic randomness, and gives worker `i` the seed `master_seed + 0x9e3779b97f4a7c15 * (i + 1)`. The constant is the 64-bit golden-ratio increment of the SplitMix64 generator; multiplying it by the worker number spreads the seeds far apart.
+
+Each worker stores its count in `hits[i]`. After joining all threads, `main` adds the counts and prints the estimate. The estimate's standard deviation is `4 * sqrt(p * (1 - p) / n)` with `p = π / 4`, about `1.64 / sqrt(n)`, so every additional correct digit needs a hundred times more points.
+'''
+
+pitfalls = [
+  "Sharing one engine or distribution between threads is a data race, and seeding every engine with the same value makes all threads draw identical points.",
+  "Seeding `std::mt19937_64` with a single 64-bit value initializes only a small part of its 19937-bit state. That is fine for this estimate, but `std::seed_seq` provides more entropy when quality matters.",
+  "`std::random_device` may be implemented with a deterministic engine on platforms without a hardware entropy source. Check your standard library before relying on it for unpredictability.",
+  "`std::atoi` returns 0 for input that is not a number, and `std::max(1, ...)` silently turns that into one thread. There is also no upper limit on the thread count.",
+]
+
+exercises = [
+  "Run `./pi-monte-carlo 4 N` for `N` = 10⁴, 10⁶, and 10⁸ and check that the error shrinks about tenfold for every hundredfold increase in points.",
+  "Accept an optional seed on the command line so that a run can be reproduced exactly.",
+  "Seed each engine through a `std::seed_seq` filled with several values from `std::random_device`.",
+  "Replace the manual threads with `std::async` tasks that return their hit counts through futures.",
+  "Let every worker share one engine (wrong!), rebuild with `make clean && make SANITIZE=thread` on native Linux, and read the data race report.",
+]
+
+[[references]]
+title = "Pseudo-random number generation (cppreference)"
+url = "https://en.cppreference.com/cpp/numeric/random"
+
+[[references]]
+title = "std::mersenne_twister_engine (cppreference)"
+url = "https://en.cppreference.com/cpp/numeric/random/mersenne_twister_engine"
+
+[[references]]
+title = "std::seed_seq (cppreference)"
+url = "https://en.cppreference.com/cpp/numeric/random/seed_seq"
+
+[[references]]
+title = "Monte Carlo method (Wikipedia)"
+url = "https://en.wikipedia.org/wiki/Monte_Carlo_method"
