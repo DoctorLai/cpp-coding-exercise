@@ -2,10 +2,10 @@
 
 [![CI](https://github.com/DoctorLai/cpp-coding-exercise/actions/workflows/ci.yml/badge.svg)](https://github.com/DoctorLai/cpp-coding-exercise/actions/workflows/ci.yml)
 [![Deploy](https://github.com/DoctorLai/cpp-coding-exercise/actions/workflows/deploy.yaml/badge.svg)](https://github.com/DoctorLai/cpp-coding-exercise/actions/workflows/deploy.yaml)
-[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FDoctorLai%2Fcpp-coding-exercise%2Fbadges%2Fcoverage.json)](https://github.com/DoctorLai/cpp-coding-exercise/actions/workflows/ci.yml)
 [![C++](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FDoctorLai%2Fcpp-coding-exercise%2Fbadges%2Fcpp.json)](https://github.com/DoctorLai/cpp-coding-exercise/search?l=c%2B%2B)
 [![Last Commit](https://img.shields.io/github/last-commit/DoctorLai/cpp-coding-exercise)](https://github.com/DoctorLai/cpp-coding-exercise/commits/main)
 [![License](https://img.shields.io/github/license/DoctorLai/cpp-coding-exercise)](./LICENSE)
+[![Privacy](https://img.shields.io/badge/privacy-no%20tracking-brightgreen)](./PRIVACY.md)
 [![Stars](https://img.shields.io/github/stars/DoctorLai/cpp-coding-exercise)](https://github.com/DoctorLai/cpp-coding-exercise/stargazers)
 [![Code Style: clang-format](https://img.shields.io/badge/code%20style-clang--format-blue)](./.clang-format)
 [![Code Style: Prettier](https://img.shields.io/badge/code_style-prettier-ff69b4.svg)](https://prettier.io)
@@ -87,7 +87,7 @@ cpp-coding-exercise/
     ├── ci.yml             # lint, sanitizers, tests, and coverage
     ├── coverage-comment.yml # posts the coverage report on pull requests
     ├── deploy.yaml        # builds the website and deploys it to GitHub Pages
-    └── badges.yaml        # publishes the dynamic README badges to the badges branch
+    └── badges.yaml        # publishes the C++ share badge to the badges branch
 ```
 
 ### Design principles
@@ -330,7 +330,7 @@ the lesson pages then omit the sample output.
 | [CI](./.github/workflows/ci.yml)                             | pushes to `main` and pull requests            | lint; ASan and UBSan; TSan with a sanitizer-aware oneTBB; coverage of C++, Python, and JavaScript |
 | [Coverage Comment](./.github/workflows/coverage-comment.yml) | after CI on a pull request                    | posts or updates the coverage report comment                                                      |
 | [Deploy](./.github/workflows/deploy.yaml)                    | pushes to `main`, pull requests, and manually | tests the generator, builds and runs every example, and renders the site; deploys from `main`     |
-| [Badges](./.github/workflows/badges.yaml)                    | after CI on `main`, weekly, and manually      | publishes the C++ share and coverage badges to the `badges` branch                                |
+| [Badges](./.github/workflows/badges.yaml)                    | pushes to `main`, weekly, and manually        | publishes the C++ share badge to the `badges` branch                                              |
 
 The CI setup requires **no updates** when new example folders are added. Each sanitizer configuration starts from a
 clean build so compiler flags cannot be silently reused from a previous configuration. The coverage comment workflow

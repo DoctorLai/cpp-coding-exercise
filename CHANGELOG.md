@@ -22,8 +22,8 @@ The project uses date-based versions because it does not publish a package or re
   targets for all three parts live in `coverage.config.json`.
 - A pull request coverage comment in the style of the Vitest Coverage Report Action, with a status, 🎯 target, and
   covered/total for every metric, plus per-file coverage. CI also adds the report to the run's summary.
-- A Badges workflow that publishes the C++ share and coverage badges to the `badges` branch, and README badges for
-  deployment, coverage, the C++ share, Prettier, and Node.js.
+- A Badges workflow that publishes the C++ share badge to the `badges` branch, and README badges for deployment, the
+  C++ share, Prettier, Node.js, and privacy.
 - A Deploy workflow (`deploy.yaml`) that builds the site for pull requests and deploys it from `main`.
 - `make sanitize`, `make site`, `make site-serve`, `make site-test`, and `make site-coverage`.
 - Tests for `fold-left-fold-right`, `parallel-transform`, `thread-safe-queue`, `unique-ptr-basics`, and
