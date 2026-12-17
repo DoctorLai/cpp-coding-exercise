@@ -6,7 +6,7 @@ name: Badges
 
 on:
   workflow_run:
-    workflows: [C++ CI]
+    workflows: [CI]
     types: [completed]
     branches: [main]
   schedule:

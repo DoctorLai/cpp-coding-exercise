@@ -1,4 +1,6 @@
-name: C++ CI
+# coverage-comment.yml and badges.yaml trigger on this name, which GitHub matches as a pattern, so it must not
+# contain pattern characters such as + ("C++ CI" could never match).
+name: CI
 
 on:
   push:

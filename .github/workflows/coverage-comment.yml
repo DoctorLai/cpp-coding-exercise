@@ -7,7 +7,7 @@ name: Coverage Comment
 
 on:
   workflow_run:
-    workflows: [C++ CI]
+    workflows: [CI]
     types: [completed]
 
 permissions:

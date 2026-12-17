@@ -53,6 +53,8 @@ The project uses date-based versions because it does not publish a package or re
 - `fold-left-fold-right`: the right fold that returns the last element is named `fold_right_last`, and its comments
   describe it correctly.
 - `views-zip-enumerate`: the callback parameter no longer defaults to a null function.
+- The pull request coverage comment never ran: GitHub matches the workflow names in `workflow_run` triggers as
+  patterns, in which `+` is special, so the "C++ CI" workflow could not be matched. It is now named "CI".
 
 ## [2026-07-16]
 

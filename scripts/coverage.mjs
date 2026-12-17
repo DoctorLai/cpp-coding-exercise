@@ -34,7 +34,7 @@ const SAFE_PATH = /^[A-Za-z0-9_+-][A-Za-z0-9_.+-]*(?:\/[A-Za-z0-9_+-][A-Za-z0-9_
 const SAFE_REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const SAFE_COMMIT = /^[0-9a-f]{7,64}$/;
 const SAFE_URL = /^https:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[A-Za-z0-9._~%/-]*)?$/;
-const WORKFLOW = "C++ CI";
+const WORKFLOW = "CI";
 
 function isObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);

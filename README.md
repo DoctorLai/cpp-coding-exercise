@@ -1,6 +1,6 @@
 # cpp-coding-exercise
 
-[![C++ CI](https://github.com/DoctorLai/cpp-coding-exercise/actions/workflows/ci.yml/badge.svg)](https://github.com/DoctorLai/cpp-coding-exercise/actions/workflows/ci.yml)
+[![CI](https://github.com/DoctorLai/cpp-coding-exercise/actions/workflows/ci.yml/badge.svg)](https://github.com/DoctorLai/cpp-coding-exercise/actions/workflows/ci.yml)
 [![Deploy](https://github.com/DoctorLai/cpp-coding-exercise/actions/workflows/deploy.yaml/badge.svg)](https://github.com/DoctorLai/cpp-coding-exercise/actions/workflows/deploy.yaml)
 [![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FDoctorLai%2Fcpp-coding-exercise%2Fbadges%2Fcoverage.json)](https://github.com/DoctorLai/cpp-coding-exercise/actions/workflows/ci.yml)
 [![C++](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FDoctorLai%2Fcpp-coding-exercise%2Fbadges%2Fcpp.json)](https://github.com/DoctorLai/cpp-coding-exercise/search?l=c%2B%2B)
@@ -327,10 +327,10 @@ the lesson pages then omit the sample output.
 
 | Workflow                                                     | Runs on                                       | What it does                                                                                      |
 | ------------------------------------------------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| [C++ CI](./.github/workflows/ci.yml)                         | pushes to `main` and pull requests            | lint; ASan and UBSan; TSan with a sanitizer-aware oneTBB; coverage of C++, Python, and JavaScript |
-| [Coverage Comment](./.github/workflows/coverage-comment.yml) | after C++ CI on a pull request                | posts or updates the coverage report comment                                                      |
+| [CI](./.github/workflows/ci.yml)                             | pushes to `main` and pull requests            | lint; ASan and UBSan; TSan with a sanitizer-aware oneTBB; coverage of C++, Python, and JavaScript |
+| [Coverage Comment](./.github/workflows/coverage-comment.yml) | after CI on a pull request                    | posts or updates the coverage report comment                                                      |
 | [Deploy](./.github/workflows/deploy.yaml)                    | pushes to `main`, pull requests, and manually | tests the generator, builds and runs every example, and renders the site; deploys from `main`     |
-| [Badges](./.github/workflows/badges.yaml)                    | after C++ CI on `main`, weekly, and manually  | publishes the C++ share and coverage badges to the `badges` branch                                |
+| [Badges](./.github/workflows/badges.yaml)                    | after CI on `main`, weekly, and manually      | publishes the C++ share and coverage badges to the `badges` branch                                |
 
 The CI setup requires **no updates** when new example folders are added. Each sanitizer configuration starts from a
 clean build so compiler flags cannot be silently reused from a previous configuration. The coverage comment workflow
