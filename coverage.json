@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "label": "coverage",
+  "message": "C++ 93.63% · Python 98.15% · JS 97.18%",
+  "color": "brightgreen"
+}
