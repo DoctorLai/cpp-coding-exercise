@@ -4,6 +4,56 @@ All notable changes to this repository are documented in this file.
 
 The project uses date-based versions because it does not publish a package or release artifact.
 
+## [2026-12-17]
+
+### Added
+
+- A static learning website on GitHub Pages with a lesson page for every example: explanation, highlighted source,
+  build commands, output captured from a real run, pitfalls, exercises, references, and a Compiler Explorer link.
+- A dependency-free Python site generator in `website/`, and a `lesson.toml` for every example.
+- An interface in 25 languages, including Simplified and Traditional Chinese and the right-to-left Arabic, Persian, and
+  Hebrew. The site follows the browser's language until the reader picks one, and validates every translation at build
+  time.
+- Website features: light and dark themes (with yellow links in dark mode), copy buttons, lesson filters by text and
+  level, a "Suggest an edit" link on each lesson, and the version (`Version: YYYY-MM-DD (sha)`) in the footer.
+- npm scripts for the whole repository: `build`, `test`, `format`, `lint`, `coverage`, `check`, and narrower variants.
+  Prettier, ESLint, Ruff, and ShellCheck join clang-format, and `.nvmrc` selects Node.js 26.
+- Coverage for the website generator (coverage.py) and for the website script and CI tools (Node.js test runner). The
+  targets for all three parts live in `coverage.config.json`.
+- A pull request coverage comment in the style of the Vitest Coverage Report Action, with a status, 🎯 target, and
+  covered/total for every metric, plus per-file coverage. CI also adds the report to the run's summary.
+- A Badges workflow that publishes the C++ share and coverage badges to the `badges` branch, and README badges for
+  deployment, coverage, the C++ share, Prettier, and Node.js.
+- A Deploy workflow (`deploy.yaml`) that builds the site for pull requests and deploys it from `main`.
+- `make sanitize`, `make site`, `make site-serve`, `make site-test`, and `make site-coverage`.
+- Tests for `fold-left-fold-right`, `parallel-transform`, `thread-safe-queue`, `unique-ptr-basics`, and
+  `virtual-interface`, and stronger tests for `integer-factorization`, `oop-with-exception`, `smart-ptr`, and
+  `views-zip-enumerate`.
+- `CODE_OF_CONDUCT.md`, `website/README.md`, `.editorconfig`, issue template contact links, and Dependabot updates for
+  the npm development tools.
+
+### Changed
+
+- `make check` runs `make lint` and then the new `make sanitize`. CI lints everything in a separate job.
+- `make coverage` reads the C++ targets from `coverage.config.json`, and gcovr searches only the example directories.
+- GitHub's language statistics leave out the website and CI tooling, so they keep describing the C++ examples.
+- `make clean` also removes the generated website.
+- README, contribution, support, security, privacy, and pull request documentation describe the website, the npm
+  scripts, the coverage targets, and the translation format.
+
+### Fixed
+
+- `smart-ptr`: copying or moving a `WeakPtr` no longer releases the same weak reference twice, assigning a `SharedPtr`
+  from an object that the old value keeps alive (`node = node->next`) no longer reads freed memory, and `lock()`
+  returns the original pointer instead of reinterpreting the control block's.
+- `integer-factorization`: invalid numbers and unreadable or unwritable files produce an error and exit status 1, and
+  trial division no longer overflows `i * i` near the largest 64-bit values.
+- `thread-safe-queue`: `dequeue` moves elements out instead of copying them, and concurrent output lines no longer
+  interleave.
+- `fold-left-fold-right`: the right fold that returns the last element is named `fold_right_last`, and its comments
+  describe it correctly.
+- `views-zip-enumerate`: the callback parameter no longer defaults to a null function.
+
 ## [2026-07-16]
 
 ### Added
@@ -18,7 +68,7 @@ The project uses date-based versions because it does not publish a package or re
 
 - CI now performs clean builds for AddressSanitizer, ThreadSanitizer, and UndefinedBehaviorSanitizer.
 - The CI ThreadSanitizer job now builds a pinned, sanitizer-aware oneTBB to avoid reports caused by an uninstrumented
-	parallel STL backend.
+  parallel STL backend.
 - UndefinedBehaviorSanitizer findings now terminate the affected test immediately.
 - Local WSL2 checks skip the unsupported GCC ThreadSanitizer runtime by default while native Linux CI retains it.
 - Example link rules now honor shared linker flags.

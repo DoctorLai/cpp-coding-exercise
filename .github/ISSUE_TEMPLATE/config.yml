@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and discussions
+    url: https://github.com/DoctorLai/cpp-coding-exercise/discussions
+    about: Ask about an example, a C++ concept, or adapting the code for another environment.
+  - name: Learning website
+    url: https://doctorlai.github.io/cpp-coding-exercise/
+    about: Read each example's lesson, with an explanation, sample output, pitfalls, and exercises.
+  - name: Security vulnerabilities
+    url: https://github.com/DoctorLai/cpp-coding-exercise/security/policy
+    about: Report security problems privately as described in the security policy, never in a public issue.
