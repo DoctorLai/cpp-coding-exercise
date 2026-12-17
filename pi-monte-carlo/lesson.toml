@@ -26,7 +26,7 @@ Each worker stores its count in `hits[i]`. After joining all threads, `main` add
 
 pitfalls = [
   "Sharing one engine or distribution between threads is a data race, and seeding every engine with the same value makes all threads draw identical points.",
-  "Seeding `std::mt19937_64` with a single 64-bit value initializes only a small part of its 19937-bit state. That is fine for this estimate, but `std::seed_seq` provides more entropy when quality matters.",
+  "Seeding `std::mt19937_64` with a single 64-bit value fills its whole state from just those 64 bits, so only 2⁶⁴ different starting states are possible. That is fine for this estimate, but a `std::seed_seq` filled with several `std::random_device` values provides more entropy when quality matters.",
   "`std::random_device` may be implemented with a deterministic engine on platforms without a hardware entropy source. Check your standard library before relying on it for unpredictability.",
   "`std::atoi` returns 0 for input that is not a number, and `std::max(1, ...)` silently turns that into one thread. There is also no upper limit on the thread count.",
 ]

@@ -6,7 +6,7 @@ standard = "C++17"
 tags = ["std::transform_reduce", "std::execution::par", "parallel algorithms", "oneTBB"]
 
 learn = [
-  "How the execution policies `seq`, `par`, and `par_unseq` (C++17), plus `unseq` (C++20), ask a standard algorithm to run in parallel.",
+  "How the execution policies `seq`, `par`, and `par_unseq` (C++17), plus `unseq` (C++20), tell a standard algorithm whether it may run in parallel, vectorized, or both.",
   "How `std::transform_reduce` combines a map step and a reduce step in a single pass.",
   "Which guarantees your operations must provide: no data races, and a reduction that is associative and commutative.",
   "Why libstdc++ needs oneTBB (`-ltbb`) for its parallel algorithms.",
@@ -26,7 +26,7 @@ pitfalls = [
   "Floating-point addition is not associative, so a parallel sum of `double`s can differ slightly from the sequential result, and from run to run.",
   "If an operation exits with an exception while the algorithm runs under an execution policy, the program calls `std::terminate` instead of propagating the exception.",
   "A lambda that modifies shared state, such as `++counter`, races under `par`. Return values and let the reduction combine them.",
-  "The type of `init` is the accumulator type. With `int` and a large range the sum overflows; use `0LL` or a wider type.",
+  "The type of `init` is the result type, but `std::plus<int>` still adds in `int`, so a large range overflows. Use `0LL` together with `std::plus<>{}` (or `std::plus<long long>{}`).",
   "ThreadSanitizer needs an instrumented oneTBB build to understand TBB's synchronization; the README explains how CI provides one.",
 ]
 

@@ -24,7 +24,7 @@ The program also folds with `std::accumulate`. Passing reverse iterators to `acc
 '''
 
 pitfalls = [
-  "`std::accumulate` with reverse iterators is not a right fold: for an operation that is not associative it computes the left fold of the reversed sequence.",
+  "`std::accumulate` with reverse iterators is not a right fold: it computes the left fold of the reversed sequence, which differs from the right fold whenever the operation is not commutative, such as `-` or string concatenation.",
   "With `std::accumulate` and the templates here, the type of the initial value is the accumulator type: folding `double`s with an initial value of `0` truncates every intermediate result to `int`.",
   "`std::ranges::fold_left` instead deduces its accumulator type from the operation, so the same fold with `std::plus{}` accumulates in `double`.",
   "`fold_right` needs `rbegin()`, so it cannot fold a single-pass range.",

@@ -13,7 +13,7 @@ learn = [
 ]
 
 explanation = '''
-`Shape` declares `virtual double area() const = 0;`. The `= 0` makes `area` a pure virtual function, which turns `Shape` into an abstract class: it describes what every shape can do, but it cannot be instantiated itself. That is why the commented-out line `Shape a = new Shape();` would not compile.
+`Shape` declares `virtual double area() const = 0;`. The `= 0` makes `area` a pure virtual function, which turns `Shape` into an abstract class: it describes what every shape can do, but it cannot be instantiated itself. That is why neither `Shape a;` nor `new Shape()` compiles.
 
 `Circle` and `Rectangle` derive publicly from `Shape` and implement `area`. The `override` specifier asks the compiler to verify that each function really overrides a virtual function of a base class. If the signature differed, even only by a missing `const`, compilation would fail instead of silently declaring a new, unrelated function.
 
