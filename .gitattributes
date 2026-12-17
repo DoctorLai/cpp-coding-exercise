@@ -8,3 +8,22 @@ Makefile text eol=lf
 *.sh text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+*.py text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.svg text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+.nvmrc text eol=lf
+
+# Collapse the lock file in diffs and leave it out of the language statistics.
+package-lock.json linguist-generated=true
+
+# GitHub's language statistics (the language bar and the C++ share badge) describe the C++ examples, so the website
+# generator, its assets and tests, and the CI scripts behind the website and badges are not counted.
+website/** linguist-detectable=false
+scripts/** linguist-detectable=false
+eslint.config.js linguist-detectable=false
