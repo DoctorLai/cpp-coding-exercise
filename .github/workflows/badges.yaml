@@ -1,0 +1,103 @@
+# Publishes the endpoint files behind the README's dynamic badges to the badges branch, so that the protected main
+# branch never receives generated commits:
+#   cpp.json       the share of C++ in the repository, from GitHub's language statistics
+#   coverage.json  coverage of the C++ examples, the website generator, and the website script
+name: Badges
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * 1" # weekly, Monday 03:00 UTC, because language statistics change without a CI run
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# This is the only workflow that writes to the badges branch; queued runs must not push concurrently.
+concurrency:
+  group: badges
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Only CI runs for pushes to this repository's main branch measure the coverage that the badge shows. Failed runs
+    # count too: CI fails when coverage misses a target, and the badge must then show it in red.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'push' &&
+       (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure') &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      # The newest CI run for main that still has a coverage report; reports expire after 14 days, and a run whose
+      # coverage job failed before the upload has none. Without a report, only the language badge is updated.
+      - name: Find the latest coverage report from main
+        id: coverage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIGGER_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          candidates="${TRIGGER_RUN_ID}"
+          if [ -z "${candidates}" ]; then
+            candidates=$(gh run list --repo "${GITHUB_REPOSITORY}" --workflow ci.yml --branch main --event push \
+              --status completed --limit 10 --json databaseId --jq '.[].databaseId')
+          fi
+          run_id=""
+          for id in ${candidates}; do
+            artifact=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${id}/artifacts" \
+              --jq '.artifacts[] | select(.name == "coverage-report" and (.expired | not)) | .id' || true)
+            if [ -n "${artifact}" ]; then
+              run_id="${id}"
+              break
+            fi
+          done
+          echo "run-id=${run_id}" >> "${GITHUB_OUTPUT}"
+
+      - name: Download coverage summary
+        if: steps.coverage.outputs.run-id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-report
+          path: coverage-data
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.coverage.outputs.run-id }}
+          github-token: ${{ github.token }}
+
+      - name: Generate badges
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/languages" > languages.json
+          args=(--output badges --languages languages.json)
+          if [ -f coverage-data/coverage-summary.json ]; then
+            args+=(--coverage coverage-data/coverage-summary.json)
+          fi
+          node scripts/badges.mjs "${args[@]}"
+
+      - name: Publish badges to the badges branch
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
+        with:
+          github_token: ${{ github.token }}
+          publish_dir: ./badges
+          publish_branch: badges
+          keep_files: true
+          user_name: "github-actions[bot]"
+          user_email: "41898282+github-actions[bot]@users.noreply.github.com"
+          commit_message: "chore: update README badges"

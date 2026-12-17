@@ -1,0 +1,55 @@
+title = "13 Ways to Find an Element in a Vector"
+summary = "Search a `std::vector<std::string>` with a loop, classic iterator algorithms, C++20 range algorithms, C++23 `std::ranges::contains`, and a lazy filter view."
+category = "stl"
+level = "beginner"
+standard = "C++23"
+tags = ["std::ranges::find", "std::ranges::contains", "std::find_if", "std::any_of", "std::count", "std::views::filter", "std::print"]
+
+learn = [
+  "How to choose an algorithm by the question you are asking: where is it (`find`), is it there (`contains`, `any_of`), or how many are there (`count`)?",
+  "How C++20 range algorithms such as `std::ranges::find(vec, target)` take a whole container instead of an iterator pair.",
+  "How to turn an iterator into an index with `std::distance`.",
+  "How a lazy `std::views::filter` view produces matching elements on demand.",
+]
+
+explanation = '''
+The program looks for `"cherry"` in a vector of five fruit names in thirteen different ways and then asserts that every method agrees. The methods fall into four groups:
+
+- A hand-written loop over indices with an early `break`. It works, but it is easy to get wrong and states the intent less clearly than an algorithm.
+- Classic algorithms from `<algorithm>`, which take an iterator pair: `std::find` compares with `==`, `std::find_if` takes a predicate, `std::count` and `std::count_if` count matches, and `std::any_of` answers yes or no.
+- C++20 range algorithms: `std::ranges::find`, `find_if`, `count`, `count_if`, and `any_of` accept the container itself, so mismatched iterators are impossible, and they also accept projections. C++23 adds `std::ranges::contains`, which asks "is it there?" directly.
+- A view: `vec | std::views::filter(pred)` lazily yields only the matching strings as the loop asks for them, without copying anything.
+
+`find` and `find_if` return an iterator that equals `end()` when nothing matched, and `std::distance(vec.begin(), it)` turns a match into an index. Every one of these searches is linear. If you search the same data often, keep it sorted and use `std::ranges::binary_search`, or store it in a `std::unordered_set`. The results are printed with C++23 `std::print`.
+'''
+
+pitfalls = [
+  "Comparing an iterator from one container with `end()` of another is undefined behavior; range algorithms rule the mistake out by taking the container.",
+  "`std::count` returns a signed `difference_type`, so comparing the result with a `size_t` triggers sign-comparison warnings.",
+  "`std::find` on a `std::vector<const char*>` compares pointers, not text. Use `std::string` or `std::string_view` elements, or a predicate.",
+  "A `std::views::filter` view caches where its first match is, so modifying the underlying container after iterating the view can make later iterations inconsistent.",
+]
+
+exercises = [
+  'Read the target from the command line and make every method report "not found" correctly for a fruit that is missing.',
+  "Use a projection to find the first fruit with exactly four letters: `std::ranges::find(vec, 4, [](const std::string& s) { return s.size(); })`.",
+  "Print the index of every match by combining C++23 `std::views::enumerate` with `std::views::filter`.",
+  "Sort the vector and replace the linear searches with `std::ranges::binary_search` and `std::ranges::lower_bound`.",
+  "Make the search case-insensitive with a custom predicate.",
+]
+
+[[references]]
+title = "std::ranges::find, find_if, find_if_not (cppreference)"
+url = "https://en.cppreference.com/cpp/algorithm/ranges/find"
+
+[[references]]
+title = "std::ranges::contains (cppreference)"
+url = "https://en.cppreference.com/cpp/algorithm/ranges/contains"
+
+[[references]]
+title = "std::ranges::filter_view (cppreference)"
+url = "https://en.cppreference.com/cpp/ranges/filter_view"
+
+[[references]]
+title = "Constrained algorithms and projections (cppreference)"
+url = "https://en.cppreference.com/cpp/algorithm/ranges"

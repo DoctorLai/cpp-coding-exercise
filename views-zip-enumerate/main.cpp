@@ -13,7 +13,7 @@ default_callback(pair p)
 }
 
 void
-enumerate(std::string_view str, std::function<void(pair)> callback = nullptr)
+enumerate(std::string_view str, std::function<void(pair)> callback)
 {
     for (const auto& [index, character] : std::views::zip(std::views::iota(0), str)) {
         callback({index, character});

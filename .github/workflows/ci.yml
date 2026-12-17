@@ -1,4 +1,6 @@
-name: C++ CI
+# coverage-comment.yml and badges.yaml trigger on this name, which GitHub matches as a pattern, so it must not
+# contain pattern characters such as + ("C++ CI" could never match).
+name: CI
 
 on:
   push:
@@ -14,6 +16,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    env:
+      RUFF_VERSION: 0.17.8
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install linters
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format shellcheck
+          pipx install "ruff==${RUFF_VERSION}"
+          npm ci
+
+      - name: Check C++, JavaScript, Python, CSS, JSON, YAML, and Markdown
+        run: npm run lint
+
   address-and-undefined-sanitizers:
     runs-on: ubuntu-latest
     env:
@@ -25,10 +51,10 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++-14 make clang-format libtbb-dev
+          sudo apt-get install -y g++-14 make libtbb-dev
 
-      - name: Run all checks
-        run: make check SANITIZERS="address undefined"
+      - name: Build and test with AddressSanitizer and UndefinedBehaviorSanitizer
+        run: make sanitize SANITIZERS="address undefined"
 
   thread-sanitizer:
     runs-on: ubuntu-latest
@@ -66,10 +92,12 @@ jobs:
             -DTBB_STRICT=OFF \
             -DTBB_TEST=OFF
           cmake --build "${RUNNER_TEMP}/oneTBB-build" --target install --parallel
-          echo "TBB_INSTALL_PREFIX=${tbb_install_prefix}" >> "${GITHUB_ENV}"
-          echo "CPLUS_INCLUDE_PATH=${tbb_install_prefix}/include" >> "${GITHUB_ENV}"
-          echo "LIBRARY_PATH=${tbb_install_prefix}/lib" >> "${GITHUB_ENV}"
-          echo "LD_LIBRARY_PATH=${tbb_install_prefix}/lib" >> "${GITHUB_ENV}"
+          {
+            echo "TBB_INSTALL_PREFIX=${tbb_install_prefix}"
+            echo "CPLUS_INCLUDE_PATH=${tbb_install_prefix}/include"
+            echo "LIBRARY_PATH=${tbb_install_prefix}/lib"
+            echo "LD_LIBRARY_PATH=${tbb_install_prefix}/lib"
+          } >> "${GITHUB_ENV}"
 
       - name: Build with ThreadSanitizer
         run: make SANITIZE=thread build
@@ -86,13 +114,33 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
       - name: Install coverage tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++-14 make gcovr jq libtbb-dev
+          sudo apt-get install -y g++-14 make gcovr libtbb-dev python3-coverage
+          npm ci
 
-      - name: Generate coverage report
-        run: make coverage COVERAGE_MIN=0 COVERAGE_FUNCTION_MIN=0 COVERAGE_BRANCH_MIN=0
+      # The targets are checked after the report is uploaded, so that pull requests get a report even when
+      # coverage drops.
+      - name: Measure C++ coverage
+        run: npm run coverage:cpp
+
+      - name: Measure website generator coverage
+        run: npm run coverage:site
+
+      - name: Measure website script coverage
+        run: npm run coverage:js
+
+      - name: Summarize coverage
+        run: |
+          node scripts/coverage.mjs report
+          cat coverage/coverage-report.md >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload coverage report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -101,8 +149,5 @@ jobs:
           path: coverage/
           retention-days: 14
 
-      - name: Enforce coverage thresholds
-        run: |
-          jq --exit-status \
-            '.line_percent >= 80 and .function_percent >= 80 and .branch_percent >= 70' \
-            coverage/summary.json
+      - name: Enforce coverage targets
+        run: node scripts/coverage.mjs check

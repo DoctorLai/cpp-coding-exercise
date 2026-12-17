@@ -1,0 +1,59 @@
+{
+  "name": "cpp-coding-exercise",
+  "version": "2026.12.17",
+  "private": true,
+  "description": "Self-contained modern C++ examples with tests, sanitizers, and a static learning website.",
+  "keywords": [
+    "cpp",
+    "cpp23",
+    "examples",
+    "learning",
+    "sanitizers",
+    "github-pages"
+  ],
+  "homepage": "https://doctorlai.github.io/cpp-coding-exercise/",
+  "bugs": {
+    "url": "https://github.com/DoctorLai/cpp-coding-exercise/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DoctorLai/cpp-coding-exercise.git"
+  },
+  "license": "MIT",
+  "author": "DoctorLai",
+  "type": "module",
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "build": "make site",
+    "build:examples": "make build",
+    "build:site": "python3 website/build.py",
+    "serve": "make site-serve",
+    "test": "npm run test:examples && npm run test:site && npm run test:js",
+    "test:examples": "make test",
+    "test:site": "make site-test",
+    "test:js": "node --test \"website/tests/*.test.js\" \"scripts/*.test.mjs\"",
+    "format": "make format && prettier --write . && ruff check --fix website && ruff format website",
+    "format:check": "prettier --check .",
+    "lint": "npm run lint:cpp && npm run format:check && npm run lint:js && npm run lint:python && npm run lint:shell",
+    "lint:cpp": "make lint",
+    "lint:js": "eslint .",
+    "lint:python": "ruff check website && ruff format --check website",
+    "lint:shell": "shellcheck clang-check.sh */tests.sh",
+    "coverage": "npm run coverage:cpp && npm run coverage:site && npm run coverage:js && npm run coverage:report",
+    "coverage:cpp": "make coverage COVERAGE_MIN=0 COVERAGE_FUNCTION_MIN=0 COVERAGE_BRANCH_MIN=0",
+    "coverage:site": "make site-coverage",
+    "coverage:js": "mkdir -p coverage/js && node --test --experimental-test-coverage --test-coverage-include='website/assets/*.js' --test-coverage-include='scripts/*.mjs' --test-coverage-exclude='**/*.test.*' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/js/lcov.info \"website/tests/*.test.js\" \"scripts/*.test.mjs\"",
+    "coverage:report": "node scripts/coverage.mjs report --check",
+    "check": "npm run lint && make sanitize && npm run build && npm run test:site && npm run test:js && npm run coverage",
+    "clean": "make clean"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3"
+  }
+}

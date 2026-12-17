@@ -1,0 +1,15 @@
+# Coverage.py settings for the website generator's tests (make site-coverage).
+[run]
+branch = True
+source = website
+omit = website/tests/*
+data_file = coverage/python/.coverage
+
+[report]
+show_missing = True
+
+[json]
+output = coverage/python/coverage.json
+
+[html]
+directory = coverage/python/html

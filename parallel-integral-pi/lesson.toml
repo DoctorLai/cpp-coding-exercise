@@ -1,0 +1,55 @@
+title = "Parallel Integration of π"
+summary = "Approximate π as the integral of 4 / (1 + x²) with the trapezoidal rule, dividing the points evenly among threads."
+category = "concurrency"
+level = "intermediate"
+standard = "C++11"
+tags = ["std::thread", "numerical integration", "trapezoidal rule", "load balancing", "floating point"]
+args = ["100000", "6"]
+
+learn = [
+  "How the composite trapezoidal rule turns an integral into a sum that parallelizes well.",
+  "How to divide `n` work items among `t` threads so that no thread gets more than one extra item.",
+  "Why each thread accumulates into a local variable and publishes its result only once.",
+  "Why a parallel floating-point sum can change in its last digits when the number of threads changes.",
+]
+
+explanation = '''
+Because the derivative of `atan(x)` is `1 / (1 + x²)`, the integral of `f(x) = 4 / (1 + x²)` from 0 to 1 equals `4 * atan(1) = π`. The program approximates that integral with the composite trapezoidal rule: it splits `[0, 1]` into `n` intervals of width `h = 1 / n` and computes `T = h/2 * (f(0) + f(1) + 2 * (f(h) + f(2h) + ... + f((n-1)h)))`.
+
+Only the `n - 1` interior points are expensive, so they are shared among the threads. Every worker gets `(n - 1) / t` points, and the first `(n - 1) % t` workers get one more. Worker `k` starts at `1 + k * points_per_thread + min(k, remainder)`, which keeps the blocks contiguous and their sizes within one of each other.
+
+Each thread adds its points into a local `double` and writes the total to `partial_sums[t]` once, at the end. The main thread joins all workers, adds the two endpoints and the partial sums in a fixed order, and multiplies by `h / 2`.
+
+The error of the trapezoidal rule shrinks with the square of the step size. For this integrand the result is too small by almost exactly `h² / 6`, so `n = 100000` gives an error of about 2 × 10⁻¹¹, comfortably inside the 10⁻⁹ tolerance that `tests.sh` checks. With a fixed thread count the result is reproducible, but a different thread count regroups the floating-point additions and can change the last digits, because floating-point addition is not associative.
+'''
+
+pitfalls = [
+  "`std::atoll` and `std::atoi` return 0 for text that is not a number, so `./parallel-integral-pi abc` is rejected only because zero iterations is invalid. `std::from_chars` reports errors explicitly.",
+  "Updating `partial_sums[t]` inside the loop instead of a local variable would make the threads repeatedly write neighboring elements of the same cache line (false sharing) and run much slower.",
+  "Requesting more threads than there are points is handled by `std::min`, but starting many threads for a tiny `n` costs more than it saves.",
+  "Results computed with different thread counts can differ in the last digits, so compare floating-point results with a tolerance, as `tests.sh` does.",
+]
+
+exercises = [
+  "Run `./parallel-integral-pi 1000000 T` for `T` = 1, 2, 6, and 10 and compare the last digits of the results.",
+  "Print the error against `std::numbers::pi` (C++20) for `n` = 10, 100, ..., 10⁶ and confirm that it shrinks about a hundredfold for every tenfold increase of `n`.",
+  "Switch to Simpson's rule and measure how much faster the error shrinks.",
+  "Parse the arguments with `std::from_chars` so that input such as `12abc` is rejected. `from_chars` stops at the first invalid character, so also check that it consumed the whole string.",
+  "Return each partial sum from a `std::async` task through a `std::future` instead of writing it into a shared vector.",
+]
+
+[[references]]
+title = "Trapezoidal rule (Wikipedia)"
+url = "https://en.wikipedia.org/wiki/Trapezoidal_rule"
+
+[[references]]
+title = "std::thread (cppreference)"
+url = "https://en.cppreference.com/cpp/thread/thread"
+
+[[references]]
+title = "std::from_chars (cppreference)"
+url = "https://en.cppreference.com/cpp/utility/from_chars"
+
+[[references]]
+title = "What Every Computer Scientist Should Know About Floating-Point Arithmetic (David Goldberg)"
+url = "https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html"

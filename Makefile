@@ -7,10 +7,8 @@ SUBDIRS := $(dir $(wildcard */Makefile))
 
 # Default sanitizer (can be overridden)
 SANITIZE ?= address
-COVERAGE_MIN ?= 80
-COVERAGE_FUNCTION_MIN ?= 80
-COVERAGE_BRANCH_MIN ?= 70
 COVERAGE_DIR ?= coverage
+COVERAGE_CONFIG ?= coverage.config.json
 GCOV ?= gcov-14
 IS_WSL := $(shell grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null && echo 1)
 
@@ -22,7 +20,18 @@ endif
 
 SANITIZERS ?= $(DEFAULT_SANITIZERS)
 
-.PHONY: all build clean run test format lint coverage check $(SUBDIRS)
+PYTHON ?= python3
+SITE_DIR ?= _site
+SITE_PORT ?= 8000
+SITE_FLAGS ?=
+
+# Minimum C++ coverage percentages; coverage.config.json holds every coverage target in the repository.
+coverage_target = $(shell $(PYTHON) -c "import json; print(json.load(open('$(COVERAGE_CONFIG)'))['cpp']['$(1)'])")
+COVERAGE_MIN ?= $(call coverage_target,lines)
+COVERAGE_FUNCTION_MIN ?= $(call coverage_target,functions)
+COVERAGE_BRANCH_MIN ?= $(call coverage_target,branches)
+
+.PHONY: all build clean run test format lint coverage sanitize check site site-test site-coverage site-serve $(SUBDIRS)
 
 # --------------------------
 # Build all examples
@@ -60,12 +69,34 @@ clean:
 	done
 	@rm -rf $(COVERAGE_DIR)
 	@find . -name '*.gcda' -o -name '*.gcno' | xargs -r rm -f
+	@if [ -f "$(SITE_DIR)/.website-build" ]; then rm -rf "$(SITE_DIR)"; fi
+
+# --------------------------
+# Learning website (see website/)
+# --------------------------
+site: build
+	$(PYTHON) website/build.py --output $(SITE_DIR) --execute $(SITE_FLAGS)
+
+site-test:
+	$(PYTHON) -m unittest discover --start-directory website/tests
+
+# Coverage.py reads .coveragerc and writes its reports to $(COVERAGE_DIR)/python/.
+site-coverage:
+	@mkdir -p $(COVERAGE_DIR)/python
+	$(PYTHON) -m coverage run -m unittest discover --start-directory website/tests
+	$(PYTHON) -m coverage report
+	$(PYTHON) -m coverage json -q
+	$(PYTHON) -m coverage html -q
+
+site-serve: site
+	@echo "Serving $(SITE_DIR) at http://127.0.0.1:$(SITE_PORT)/ (press Ctrl+C to stop)"
+	$(PYTHON) -m http.server $(SITE_PORT) --bind 127.0.0.1 --directory $(SITE_DIR)
 
 .PHONY: check-format-all check-format
 
 format:
 	@find . -type f \( -name '*.cpp' -o -name '*.hpp' -o -name '*.c' -o -name '*.h' \) \
-		-not -path './.git/*' -exec clang-format -i {} +
+		-not -path './.git/*' -not -path './node_modules/*' -exec clang-format -i {} +
 
 lint: check-format-all
 
@@ -104,9 +135,13 @@ coverage:
 		--json-summary $(COVERAGE_DIR)/summary.json --json-summary-pretty \
 		--fail-under-line $(COVERAGE_MIN) \
 		--fail-under-function $(COVERAGE_FUNCTION_MIN) \
-		--fail-under-branch $(COVERAGE_BRANCH_MIN)
+		--fail-under-branch $(COVERAGE_BRANCH_MIN) \
+		$(SUBDIRS)
 
-check: lint
+check: lint sanitize
+
+# Build and test every example once per sanitizer in SANITIZERS.
+sanitize:
 	@if [ "$(IS_WSL)" = "1" ] && [ "$(SANITIZERS)" = "$(DEFAULT_SANITIZERS)" ]; then \
 		echo "=== Skipping ThreadSanitizer runtime checks on WSL2 ==="; \
 	fi

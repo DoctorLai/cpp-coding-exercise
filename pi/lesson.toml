@@ -1,0 +1,48 @@
+title = "Approximating π with the Leibniz Series"
+summary = "Sum the alternating series 4 × (1 − 1/3 + 1/5 − 1/7 + ...) and see why it converges so slowly."
+category = "algorithms"
+level = "beginner"
+standard = "C++11"
+tags = ["Leibniz series", "floating point", "convergence", "std::setprecision"]
+args = ["1000000"]
+
+learn = [
+  "How to turn an infinite series into a loop that sums a fixed number of terms.",
+  "How to print a `double` with more significant digits using `std::setprecision`.",
+  "Why the Leibniz series is a poor way to compute π: after `n` terms the error is about `1 / n`.",
+  "How to read an optional numeric command-line argument.",
+]
+
+explanation = '''
+The Leibniz formula, first found by Madhava of Sangamagrama in the 14th century, states that `1 - 1/3 + 1/5 - 1/7 + ... = π / 4`. The loop adds `1 / (2i + 1)` for even `i`, subtracts it for odd `i`, and finally multiplies the sum by 4.
+
+The series converges very slowly. After `n` terms the error is about `1 / n`, so one million terms give only six correct digits: the output `3.14159165358977` already differs from π = `3.14159265358979...` in the seventh significant digit. Curiously, many of the digits after that one are correct again, a known quirk of this series when `n` is a power of ten.
+
+`std::setprecision(15)` prints 15 significant digits, close to the precision of a `double`. The number of terms comes from the first command-line argument, converted with `std::atoll`, and defaults to one million.
+'''
+
+pitfalls = [
+  "`std::atoll` returns 0 for input that is not a number, and with 0 terms the program prints `0` without any error message.",
+  "Because the error after `n` terms is about `1 / n`, every extra correct digit costs ten times more iterations. Faster formulas exist.",
+  "Adding many terms in floating point accumulates rounding error. Summing from the smallest terms to the largest usually loses less precision.",
+]
+
+exercises = [
+  "Print the error against `std::numbers::pi` (C++20) for 10, 100, ..., 10⁷ terms and confirm that it shrinks tenfold each time.",
+  "Average two consecutive partial sums. That cancels most of the oscillation and gives several more correct digits for the same number of terms.",
+  "Sum the series backwards, from the smallest term to the largest, and compare the rounding error.",
+  "Implement Machin's formula, `π / 4 = 4 arctan(1/5) − arctan(1/239)`, with the Taylor series of `arctan`, and count how few terms it needs.",
+  "Parallelize the sum with the technique from the parallel integration lesson.",
+]
+
+[[references]]
+title = "Leibniz formula for π (Wikipedia)"
+url = "https://en.wikipedia.org/wiki/Leibniz_formula_for_%CF%80"
+
+[[references]]
+title = "std::setprecision (cppreference)"
+url = "https://en.cppreference.com/cpp/io/manip/setprecision"
+
+[[references]]
+title = "Machin-like formula (Wikipedia)"
+url = "https://en.wikipedia.org/wiki/Machin-like_formula"

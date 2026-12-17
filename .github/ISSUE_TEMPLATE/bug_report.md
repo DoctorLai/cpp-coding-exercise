@@ -1,10 +1,9 @@
 ---
 name: Bug report
 about: Create a report to help us improve
-title: ''
-labels: ''
-assignees: ''
-
+title: ""
+labels: ""
+assignees: ""
 ---
 
 **Describe the bug**
@@ -17,10 +16,12 @@ List the example, command, arguments, and sanitizer configuration that reproduce
 A clear and concise description of what you expected to happen.
 
 **Environment**
+
 - OS and version:
 - Compiler and version:
 - Sanitizer (`address`, `thread`, `undefined`, or none):
 - Commit SHA:
+- For website problems: page address, browser, and interface language:
 
 **Output**
 Include the complete compiler error, sanitizer report, or program output.

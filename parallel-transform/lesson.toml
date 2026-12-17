@@ -1,0 +1,50 @@
+title = "Parallel transform_reduce"
+summary = "Sum a range in parallel with `std::transform_reduce` and the `std::execution::par` policy, which libstdc++ implements on top of oneTBB."
+category = "concurrency"
+level = "intermediate"
+standard = "C++17"
+tags = ["std::transform_reduce", "std::execution::par", "parallel algorithms", "oneTBB"]
+
+learn = [
+  "How the execution policies `seq`, `par`, and `par_unseq` (C++17), plus `unseq` (C++20), ask a standard algorithm to run in parallel.",
+  "How `std::transform_reduce` combines a map step and a reduce step in a single pass.",
+  "Which guarantees your operations must provide: no data races, and a reduction that is associative and commutative.",
+  "Why libstdc++ needs oneTBB (`-ltbb`) for its parallel algorithms.",
+]
+
+explanation = '''
+`std::transform_reduce(policy, first, last, init, reduce, transform)` applies `transform` to every element and combines the results with `reduce`, starting from `init`. Here the transform is the identity and the reduction is `std::plus<int>`, so the call computes `1 + 2 + ... + 100 = 5050`.
+
+The policy `std::execution::par` permits the library to split the range into chunks, process the chunks on several threads, and then combine the partial results. In exchange the library may evaluate the operations in any grouping and order, so the reduction must be associative and commutative, and neither operation may cause a data race. With `par_unseq` the library may additionally interleave iterations on one thread, for example with SIMD instructions, so the operations must not even take locks.
+
+The standard does not specify how the parallelism is implemented. GCC's libstdc++ delegates its parallel algorithms to oneTBB (oneAPI Threading Building Blocks), which is why this example's `Makefile` adds `-ltbb`. If the TBB headers are not found at compile time, libstdc++ silently falls back to serial execution. The Compiler Explorer link on this page selects the oneTBB library, so the parallel backend is used there as well.
+
+For 100 elements, distributing the work across threads costs far more than the additions themselves. Parallel algorithms pay off for large inputs or expensive per-element work.
+'''
+
+pitfalls = [
+  "Floating-point addition is not associative, so a parallel sum of `double`s can differ slightly from the sequential result, and from run to run.",
+  "If an operation exits with an exception while the algorithm runs under an execution policy, the program calls `std::terminate` instead of propagating the exception.",
+  "A lambda that modifies shared state, such as `++counter`, races under `par`. Return values and let the reduction combine them.",
+  "The type of `init` is the accumulator type. With `int` and a large range the sum overflows; use `0LL` or a wider type.",
+  "ThreadSanitizer needs an instrumented oneTBB build to understand TBB's synchronization; the README explains how CI provides one.",
+]
+
+exercises = [
+  "Compute the sum of squares by changing only the transform lambda.",
+  "Grow the vector to 100 million elements and time `std::execution::seq`, `par`, and `par_unseq` with `std::chrono::steady_clock`.",
+  "Sum one million copies of `0.1` into a `double` with `seq` and with `par`, print both results with 17 significant digits, and explain any difference.",
+  "Because the transform is the identity, replace the call with `std::reduce`. Then count the even numbers with `std::count_if(std::execution::par, ...)`.",
+]
+
+[[references]]
+title = "std::transform_reduce (cppreference)"
+url = "https://en.cppreference.com/cpp/algorithm/transform_reduce"
+
+[[references]]
+title = "Execution policy types (cppreference)"
+url = "https://en.cppreference.com/cpp/algorithm/execution_policy_tag_t"
+
+[[references]]
+title = "oneTBB on GitHub"
+url = "https://github.com/uxlfoundation/oneTBB"

@@ -1,0 +1,54 @@
+title = "Fold Left and Fold Right"
+summary = "Implement left and right folds as small templates, compare them with `std::accumulate`, and see why the direction matters for operations that are not associative."
+category = "stl"
+level = "intermediate"
+standard = "C++17"
+tags = ["fold", "std::accumulate", "reverse iterators", "std::optional", "function templates", "std::ranges::fold_left"]
+
+learn = [
+  "What left and right folds compute, and why they agree for `+` but not for `-`.",
+  "How to write a generic algorithm as a function template over any range and any binary operation.",
+  "How reverse iterators (`rbegin()` and `rend()`) walk a container backwards.",
+  "How returning `std::optional` makes a fold without an initial value safe for empty ranges.",
+  "Which fold algorithms C++23 adds to `<algorithm>`.",
+]
+
+explanation = '''
+A fold combines the elements of a sequence with a binary operation. A left fold groups from the left: folding `{1, 2, 3}` with initial value `0` computes `op(op(op(0, 1), 2), 3)`. A right fold groups from the right: `op(1, op(2, op(3, 0)))`. For addition both give the same answer, which is why every line of this program prints 15, but for an operation such as subtraction they do not.
+
+`fold_left` loops forward and updates `init = op(init, v)`. `fold_right` walks the range backwards with reverse iterators and updates `init = op(*it, init)`, keeping each element on the left-hand side of the operation. Both are templates, so they accept any range with the right iterators and any callable `op`, including `std::plus{}`, a function object whose call operator deduces its argument types.
+
+`fold_left_first` and `fold_right_last` take no initial value and seed the fold with an element of the range instead: the first element for a left fold, the last one for a right fold. An empty range has no element to use, so they return `std::optional` and give `std::nullopt` when there is nothing to fold. The names match the C++23 algorithms `std::ranges::fold_left_first` and `std::ranges::fold_right_last`.
+
+The program also folds with `std::accumulate`. Passing reverse iterators to `accumulate` visits the elements backwards but still groups from the left, `op(op(op(0, 5), 4), 3)` and so on, so it is not a right fold. C++23 provides the real algorithms in `<algorithm>`: `std::ranges::fold_left`, `fold_left_first`, `fold_right`, and `fold_right_last`.
+'''
+
+pitfalls = [
+  "`std::accumulate` with reverse iterators is not a right fold: for an operation that is not associative it computes the left fold of the reversed sequence.",
+  "With `std::accumulate` and the templates here, the type of the initial value is the accumulator type: folding `double`s with an initial value of `0` truncates every intermediate result to `int`.",
+  "`std::ranges::fold_left` instead deduces its accumulator type from the operation, so the same fold with `std::plus{}` accumulates in `double`.",
+  "`fold_right` needs `rbegin()`, so it cannot fold a single-pass range.",
+]
+
+exercises = [
+  "Replace `std::plus` with `std::minus` everywhere and predict each result before running the program. (`fold_left` gives -15, `fold_left_first` gives -13, both right folds give 3, and `accumulate` over reverse iterators gives -15.)",
+  "Swap in `std::ranges::fold_left`, `fold_right`, `fold_left_first`, and `fold_right_last` and confirm that they print the same values as the templates.",
+  "Use a fold to join the numbers into the string `1,2,3,4,5` with a lambda that takes a `std::string` and an `int`.",
+  "Constrain the templates with C++20 concepts, for example `std::ranges::bidirectional_range` for `fold_right`, and read the error when you pass a `std::forward_list`.",
+]
+
+[[references]]
+title = "std::ranges::fold_left (cppreference)"
+url = "https://en.cppreference.com/cpp/algorithm/ranges/fold_left"
+
+[[references]]
+title = "std::ranges::fold_right (cppreference)"
+url = "https://en.cppreference.com/cpp/algorithm/ranges/fold_right"
+
+[[references]]
+title = "std::accumulate (cppreference)"
+url = "https://en.cppreference.com/cpp/algorithm/accumulate"
+
+[[references]]
+title = "Fold (higher-order function) (Wikipedia)"
+url = "https://en.wikipedia.org/wiki/Fold_(higher-order_function)"

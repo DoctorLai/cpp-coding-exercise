@@ -8,3 +8,16 @@ updates:
       - dependencies
       - github-actions
     open-pull-requests-limit: 5
+
+  # Development tools only (linters, formatter, test DOM); the website itself has no npm dependencies.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - javascript
+    open-pull-requests-limit: 5
+    groups:
+      development-dependencies:
+        dependency-type: development

@@ -1,0 +1,62 @@
+title = "A Thread-Safe Queue"
+summary = "Build a blocking producer/consumer queue from `std::queue`, `std::mutex`, and `std::condition_variable`."
+category = "concurrency"
+level = "intermediate"
+standard = "C++20"
+tags = ["std::mutex", "std::condition_variable", "std::unique_lock", "std::lock_guard", "std::thread", "std::osyncstream", "producer-consumer"]
+output_note = "The producer and the consumer run at the same time, so the order of the `Enqueued` and `Dequeued` lines changes from run to run. The values are always dequeued in FIFO order."
+
+learn = [
+  "How to make every operation on a shared container mutually exclusive with one `std::mutex`.",
+  "When `std::lock_guard` is enough, and when you need the more flexible `std::unique_lock`.",
+  "How `std::condition_variable::wait` with a predicate blocks a consumer until data arrives, and why the predicate protects against spurious wake-ups.",
+  "Why `dequeue` moves the element out of the queue, and why the mutex is declared `mutable`.",
+  "How C++20 `std::osyncstream` keeps lines written by different threads from mixing.",
+]
+
+explanation = '''
+`ThreadSafeQueue<T>` wraps a `std::queue<T>` and guards it with a single `std::mutex`, so only one thread can touch the queue at a time. `enqueue` takes the lock with `std::lock_guard`, the simplest RAII lock: it locks in its constructor and unlocks in its destructor, even if `push` throws. After pushing, it calls `notify_one()` to wake one thread that may be waiting for data.
+
+`dequeue` uses a `std::unique_lock` instead, because `std::condition_variable::wait` must be able to release the mutex while the thread sleeps and reacquire it before returning. The predicate overload, `wait(lock, [this] { return !queue_.empty(); })`, checks the condition before sleeping and again after every wake-up. That handles a notification that arrived before the consumer started waiting, as well as spurious wake-ups, which the standard explicitly allows. The element is then moved out of the queue rather than copied, which avoids a copy and also lets the queue hold move-only types such as `std::unique_ptr`.
+
+`isEmpty()` and `size()` are `const` member functions, yet they must lock the mutex. Declaring the mutex `mutable` makes that possible; locking does not change the logical state of the queue.
+
+`main` first uses the queue from a single thread. It then starts a producer thread that pushes nine values and a consumer thread that pops nine values. Whenever the consumer gets ahead of the producer, it blocks inside `dequeue` instead of reading an empty queue. Both threads print through `std::osyncstream(std::cout)`, which collects a whole statement's output and writes it to `std::cout` in one piece. Both threads are joined before `main` returns, because destroying a joinable `std::thread` calls `std::terminate`.
+'''
+
+pitfalls = [
+  "`while (!q.isEmpty()) q.dequeue();` is a check-then-act race once there are several consumers: another thread can take the last element between the two calls, and `dequeue` then blocks forever. It is safe in `main` only because a single thread uses the queue at that point. A `try_dequeue` that checks and pops under one lock avoids the race.",
+  "Waiting without a predicate, or checking the condition with `if` instead of a loop, misses spurious wake-ups and can pop from an empty queue.",
+  "The values returned by `size()` and `isEmpty()` are stale as soon as the lock is released. In concurrent code, treat them as hints, never as guarantees.",
+  "The queue cannot be shut down. A consumer waiting on an empty queue blocks forever if the producers stop, so real queues add a `close()` operation or a stop token.",
+  "Each `<<` on `std::cout` is free of data races, but a line written with several `<<` calls can be split by output from another thread. `std::osyncstream` prevents that for each statement; it does not decide which thread's line comes first.",
+]
+
+exercises = [
+  "Add `std::optional<T> try_dequeue()`, which returns `std::nullopt` immediately when the queue is empty, and use it for the single-threaded loop in `main`.",
+  "Pass ownership between the threads with a `ThreadSafeQueue<std::unique_ptr<int>>`. It compiles only because `dequeue` moves the element out.",
+  "Add `close()`: afterwards `enqueue` is rejected, and waiting consumers wake up and receive `std::nullopt` once the queue is empty.",
+  "Make the queue bounded: give it a capacity and a second condition variable so that producers block while the queue is full.",
+  "Replace `std::osyncstream(std::cout)` with plain `std::cout`, run the program many times, and look for lines that were split by the other thread.",
+  "Remove the `std::lock_guard` from `enqueue`, rebuild with `make clean && make SANITIZE=thread` on native Linux, and read ThreadSanitizer's data race report.",
+]
+
+[[references]]
+title = "std::condition_variable (cppreference)"
+url = "https://en.cppreference.com/cpp/thread/condition_variable"
+
+[[references]]
+title = "std::unique_lock (cppreference)"
+url = "https://en.cppreference.com/cpp/thread/unique_lock"
+
+[[references]]
+title = "std::lock_guard (cppreference)"
+url = "https://en.cppreference.com/cpp/thread/lock_guard"
+
+[[references]]
+title = "C++ Core Guidelines CP.42: Don't wait without a condition"
+url = "https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#rconc-wait"
+
+[[references]]
+title = "std::basic_osyncstream (cppreference)"
+url = "https://en.cppreference.com/cpp/io/basic_osyncstream"

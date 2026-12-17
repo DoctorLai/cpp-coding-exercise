@@ -1,0 +1,63 @@
+title = "Build Your Own shared_ptr and weak_ptr"
+summary = "Implement reference-counted `SharedPtr`, `WeakPtr`, and `MakeShared` on top of a type-erased control block with atomic counters, and learn the classic bugs that the rule of five and copy-and-swap prevent."
+category = "memory"
+level = "advanced"
+standard = "C++11"
+tags = ["reference counting", "control block", "type erasure", "std::atomic", "memory_order", "placement new", "rule of five", "copy-and-swap"]
+files = ["main.cpp", "smart_ptr.h", "ref_block_base.h", "cpp_utility.h"]
+
+learn = [
+  "How a control block keeps the reference counts apart from the managed object, and why `std::shared_ptr` needs one.",
+  "How type erasure lets one `SharedPtr<T>` work with any deleter by hiding the deleter's type behind virtual functions.",
+  "Why the weak count starts at 1, and how the owners release that implicit weak reference.",
+  "Why a class that owns a reference needs the rule of five, and how copy-and-swap makes assignment safe.",
+  "How `MakeShared` puts the object and its counters in a single allocation with placement new.",
+  "How the atomic counters use `fetch_add`, `fetch_sub`, and a compare-and-swap loop, and which memory orders they need.",
+  "Why `std::move` and `std::forward` are nothing more than casts, as `cpp_utility.h` shows.",
+]
+
+explanation = '''
+`SharedPtr<T>` holds two pointers: `m_ptr` to the object and `m_block` to a control block derived from `RefBlockBase`. The control block owns two atomic counters. `m_shared_count` counts the `SharedPtr`s that own the object; `m_weak_count` counts the `WeakPtr`s, plus one extra reference held collectively by all owners. Copying a `SharedPtr` increments the shared count, moving one steals both pointers without touching the counts, and destroying or reassigning one decrements it.
+
+When the shared count drops to zero, `decrement_shared` calls `dispose_resource()` to destroy the object and then releases the owners' implicit weak reference. When the weak count drops to zero, `destroy_self()` deletes the control block. This two-stage teardown is what lets a `WeakPtr` call `expired()` after the object is gone: the counters outlive the object for as long as any `WeakPtr` needs them.
+
+`RefBlockBase` declares `dispose_resource` and `destroy_self` as virtual functions. `RefBlockImpl<Y, D>` stores a raw pointer and a deleter of any type `D`, while `SharedPtr<T>` only ever sees a `RefBlockBase*`. That is type erasure, the technique that lets `std::shared_ptr<T>` accept custom deleters without making the deleter part of its type. If allocating the control block throws, the constructor calls the deleter on the pointer before rethrowing, so the object does not leak.
+
+Every class here that owns a reference defines all five special member functions, which is the rule of five. A `WeakPtr` copy increments the weak count and a move transfers the existing reference; `WeakPtr` also stores the object's address, as `std::weak_ptr` does, so that `lock()` can return it. The assignment operators use copy-and-swap: `SharedPtr(other).swap(*this)` first acquires the new value in a temporary and only then lets the temporary release the old one. That order makes self-assignment and `node = node->next` safe, and `main.cpp` tests both.
+
+`MakeShared<T>(args...)` allocates a `RefBlockMakeShared<T>`, which contains suitably aligned raw storage for one `T`, and constructs the object inside it with placement new: one allocation instead of two. It keeps the pointer that placement new returns and later calls the object's destructor through it when the shared count reaches zero. The memory is freed together with the control block, only after the last `WeakPtr` is gone.
+
+The counters are lock-free atomics. Increments use `memory_order_relaxed`, because gaining a reference publishes nothing. Decrements use `memory_order_acq_rel`, so that every owner's accesses to the object happen before the thread that drops the last reference destroys it. `WeakPtr::lock` relies on `try_increment_shared`, a compare-and-swap loop that refuses to resurrect a count that has already reached zero.
+'''
+
+pitfalls = [
+  "The compiler-generated copy operations of a class that owns a reference copy the pointer without counting it. Before `WeakPtr` defined its own, copying one released the same weak reference twice and freed the control block while it was still in use. A class that needs a custom destructor almost always needs custom copy and move operations too.",
+  "An assignment operator that releases the old value before it reads the new one breaks `node = node->next`: releasing the old node destroys the very `SharedPtr` being copied, and the next read is a use-after-free. Copy-and-swap acquires first and releases last.",
+  "Reference counts cannot reclaim cycles. Two objects that hold `SharedPtr`s to each other keep both counts above zero forever, and LeakSanitizer reports the leak. Make one of the links a `WeakPtr`.",
+  "`reinterpret_cast` from the storage array to `T*` does not formally produce a pointer to the object that placement new created there; C++17 added `std::launder` for that purpose. Keeping the pointer returned by placement new avoids the question.",
+  "This is a teaching implementation. Unlike `std::shared_ptr`, it has no converting constructors (from `SharedPtr<Derived>` to `SharedPtr<Base>`), `reset`, comparisons, aliasing constructor, or allocator support.",
+]
+
+exercises = [
+  "Replace `WeakPtr`'s copy constructor and copy assignment operator with `= default`, run the default AddressSanitizer build, and read the heap-use-after-free report. Then restore them.",
+  "Rewrite `SharedPtr`'s copy assignment so that it releases the old block before copying `other`, and watch the self-referential assignment test fail under AddressSanitizer.",
+  "Make two nodes point at each other with `SharedPtr`s and read LeakSanitizer's report. Then break the cycle by turning one link into a `WeakPtr`.",
+  "Add a converting constructor so that `SharedPtr<Derived>` converts to `SharedPtr<Base>`, and make sure the original deleter still destroys a `Derived`.",
+  "Count allocations by replacing the global `operator new`, and verify that `MakeShared` allocates once while `SharedPtr<T>(new T)` allocates twice.",
+]
+
+[[references]]
+title = "std::shared_ptr (cppreference)"
+url = "https://en.cppreference.com/cpp/memory/shared_ptr"
+
+[[references]]
+title = "std::weak_ptr (cppreference)"
+url = "https://en.cppreference.com/cpp/memory/weak_ptr"
+
+[[references]]
+title = "std::memory_order (cppreference)"
+url = "https://en.cppreference.com/cpp/atomic/memory_order"
+
+[[references]]
+title = "The rule of three/five/zero (cppreference)"
+url = "https://en.cppreference.com/cpp/language/rule_of_three"

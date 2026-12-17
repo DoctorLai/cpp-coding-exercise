@@ -1,11 +1,14 @@
 #ifndef SMART_PTR_H
 #define SMART_PTR_H
 
+#include <cstddef>
+#include <memory>
+#include <new>
 #include <type_traits>
 #include "cpp_utility.h"
 #include "ref_block_base.h"
 
-// forwared declaration
+// forward declarations
 template <typename T> class SharedPtr;
 
 template <typename T> class WeakPtr;
@@ -16,7 +19,7 @@ MakeShared(Args&&... args);
 
 template <typename T> class SharedPtr
 {
-    // allow weaktptr to access private
+    // WeakPtr::lock and MakeShared use the private constructor
     friend class WeakPtr<T>;
     template <typename U, typename... Args>
     friend SharedPtr<U>
@@ -27,22 +30,22 @@ template <typename T> class SharedPtr
 
     RefBlockBase* m_block = nullptr;
 
-    // private construck for weakptr lock  and MakeShared
+    // adopts one shared reference that the caller has already counted
     SharedPtr(T* ptr, RefBlockBase* block) noexcept : m_ptr(ptr), m_block(block) {}
 
   public:
-    // --- construct func ---
+    // --- constructors ---
 
-    // default
+    // empty
     SharedPtr() noexcept = default;
 
-    // accept rao ptr
+    // takes ownership of a raw pointer
     explicit SharedPtr(T* ptr) : SharedPtr(ptr, std::default_delete<T>()) {}
 
-    // construct from nullptr
+    // empty, from nullptr
     SharedPtr(std::nullptr_t) noexcept : SharedPtr() {}
 
-    // core construct with deleter
+    // takes ownership of a raw pointer that the deleter releases
     template <
         typename Y,
         typename D,
@@ -53,10 +56,10 @@ template <typename T> class SharedPtr
         using DeleterType = typename std::decay<D>::type;
         DeleterType deleter_copy = utility::forward<D>(deleter);
         try {
-            // try to allocate for control block
+            // allocate the control block
             m_block = new RefBlockImpl<Y, DeleterType>(ptr, deleter_copy);
         } catch (...) {
-            // if new refblockimpl fails, delete ptr and through error
+            // if the control block cannot be allocated, release the pointer before rethrowing
             deleter_copy(ptr);
             throw;
         }
@@ -69,7 +72,7 @@ template <typename T> class SharedPtr
         other.m_block = nullptr;
     }
 
-    // --- deconstructor ---
+    // --- destructor ---
     ~SharedPtr() noexcept
     {
         if (m_block) {
@@ -78,63 +81,46 @@ template <typename T> class SharedPtr
     }
 
     // --- copy control ---
-    SharedPtr(const SharedPtr& other) : m_ptr(other.m_ptr), m_block(other.m_block)
+    SharedPtr(const SharedPtr& other) noexcept : m_ptr(other.m_ptr), m_block(other.m_block)
     {
         if (m_block) {
             m_block->increment_shared();
         }
     }
 
+    // The assignment operators use copy-and-swap: the new value is acquired before the old one is released, so
+    // assigning from an object that the old value keeps alive, as in node = node->next, is safe.
     SharedPtr&
-    operator=(const SharedPtr& other)
+    operator=(const SharedPtr& other) noexcept
     {
-        if (this != &other) {
-            // 1. release old resource
-            if (m_block) {
-                m_block->decrement_shared();
-            }
-
-            // 2. copy new resource
-            m_ptr = other.m_ptr;
-            m_block = other.m_block;
-
-            if (m_block) {
-                m_block->increment_shared();
-            }
-        }
+        SharedPtr(other).swap(*this);
         return *this;
     }
 
-    // move assignment operator
     SharedPtr&
     operator=(SharedPtr&& other) noexcept
     {
-        if (this != &other) {
-            // 1. Release current resources
-            if (m_block) {
-                m_block->decrement_shared();
-            }
-
-            // 2. Take ownership from other
-            m_ptr = other.m_ptr;
-            m_block = other.m_block;
-
-            // 3. Null other's resources
-            other.m_ptr = nullptr;
-            other.m_block = nullptr;
-        }
+        SharedPtr(utility::move(other)).swap(*this);
         return *this;
     }
 
     SharedPtr&
-    operator=(std::nullptr_t)
+    operator=(std::nullptr_t) noexcept
     {
-        if (m_block) {
-            m_block->decrement_shared();
-            m_block = nullptr;
-            m_ptr = nullptr;
-        }
+        SharedPtr().swap(*this);
         return *this;
+    }
+
+    void
+    swap(SharedPtr& other) noexcept
+    {
+        T* ptr = m_ptr;
+        m_ptr = other.m_ptr;
+        other.m_ptr = ptr;
+
+        RefBlockBase* block = m_block;
+        m_block = other.m_block;
+        other.m_block = block;
     }
 
     T*
@@ -154,7 +140,7 @@ template <typename T> class SharedPtr
         return m_ptr;
     }
 
-    size_t
+    std::size_t
     use_count() const noexcept
     {
         return m_block ? m_block->m_shared_count.load() : 0;
@@ -170,20 +156,48 @@ template <typename T> class SharedPtr
 template <typename T> class WeakPtr
 {
   private:
-    // weak ptr can not safely holding T*, cause T can be destroyed any time
+    // Keeping the address is safe even after the object is destroyed, because it is only used once lock() has
+    // proved that the object is still alive. std::weak_ptr stores it for the same reason.
+    T* m_ptr = nullptr;
     RefBlockBase* m_block = nullptr;
 
   public:
-    // allow shared ptr to access
-    friend class SharedPtr<T>;
-
     WeakPtr() noexcept = default;
 
-    WeakPtr(const SharedPtr<T>& shared) noexcept : m_block(shared.m_block)
+    WeakPtr(const SharedPtr<T>& shared) noexcept : m_ptr(shared.m_ptr), m_block(shared.m_block)
     {
         if (m_block) {
             m_block->increment_weak();
         }
+    }
+
+    // Each WeakPtr holds one weak reference, so it needs all five special member functions (the rule of five):
+    // a copy counts another reference, and a move transfers the existing one.
+    WeakPtr(const WeakPtr& other) noexcept : m_ptr(other.m_ptr), m_block(other.m_block)
+    {
+        if (m_block) {
+            m_block->increment_weak();
+        }
+    }
+
+    WeakPtr(WeakPtr&& other) noexcept : m_ptr(other.m_ptr), m_block(other.m_block)
+    {
+        other.m_ptr = nullptr;
+        other.m_block = nullptr;
+    }
+
+    WeakPtr&
+    operator=(const WeakPtr& other) noexcept
+    {
+        WeakPtr(other).swap(*this);
+        return *this;
+    }
+
+    WeakPtr&
+    operator=(WeakPtr&& other) noexcept
+    {
+        WeakPtr(utility::move(other)).swap(*this);
+        return *this;
     }
 
     ~WeakPtr() noexcept
@@ -191,6 +205,18 @@ template <typename T> class WeakPtr
         if (m_block) {
             m_block->decrement_weak();
         }
+    }
+
+    void
+    swap(WeakPtr& other) noexcept
+    {
+        T* ptr = m_ptr;
+        m_ptr = other.m_ptr;
+        other.m_ptr = ptr;
+
+        RefBlockBase* block = m_block;
+        m_block = other.m_block;
+        other.m_block = block;
     }
 
     bool
@@ -202,14 +228,11 @@ template <typename T> class WeakPtr
     SharedPtr<T>
     lock() const noexcept
     {
-        if (expired()) {
-            return SharedPtr<T>();
+        // try_increment_shared refuses to revive a count that has already reached zero
+        if (m_block && m_block->try_increment_shared()) {
+            return SharedPtr<T>(m_ptr, m_block);
         }
-        if (m_block->try_increment_shared()) {
-            return SharedPtr<T>(reinterpret_cast<T*>(m_block->get_resource_ptr()), m_block);
-        } else {
-            return SharedPtr<T>();
-        }
+        return SharedPtr<T>();
     }
 };
 
@@ -217,24 +240,19 @@ template <typename T, typename... Args>
 SharedPtr<T>
 MakeShared(Args&&... args)
 {
-    // allocate one time for space for T and RefBlock
-    // allocate refblockmakeshared, which includes already size for T
+    // one allocation holds both the control block and the object
     RefBlockMakeShared<T>* block = new RefBlockMakeShared<T>();
 
-    void* void_ptr = block->get_resource_ptr();
-    T* ptr = static_cast<T*>(void_ptr);
-
-    // placement new to construct T on this address
     try {
-        ::new (ptr) T(utility::forward<Args>(args)...);
-
+        // placement new constructs T inside the block; keep the pointer it returns
+        block->m_object = ::new (static_cast<void*>(block->m_storage)) T(utility::forward<Args>(args)...);
     } catch (...) {
         delete block;
         throw;
     }
 
-    // use private constructor to return sharedptr
-    return SharedPtr<T>(ptr, block);
+    // adopt the block's initial shared reference
+    return SharedPtr<T>(block->m_object, block);
 }
 
 #endif

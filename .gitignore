@@ -29,6 +29,14 @@ virtual-interface/virtual-interface
 
 # Generated reports
 coverage/
+_site/
+
+# Node.js development tools (npm ci)
+node_modules/
+
+# Python bytecode and caches from the website generator and its tools
+__pycache__/
+.ruff_cache/
 
 # Backup files
 *~

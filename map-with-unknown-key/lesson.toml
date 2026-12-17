@@ -1,0 +1,59 @@
+title = "Looking Up a Missing Key in std::map"
+summary = "Discover what `operator[]` does with a key that is not in a `std::map` or `std::unordered_map`, and which lookups leave the container unchanged."
+category = "stl"
+level = "beginner"
+standard = "C++23"
+tags = ["std::map", "std::unordered_map", "operator[]", "value-initialization", "std::print"]
+
+learn = [
+  "Why `m[key]` inserts a value-initialized element when `key` is missing, so that merely reading can grow the container.",
+  "What value-initialization produces: `0` for `int` and an empty string for `std::string`.",
+  "How to look up a key without inserting it: `contains` (C++20), `find`, and `at`.",
+  "How to print with C++23 `std::print` and `{}` placeholders.",
+]
+
+explanation = '''
+`operator[]` on `std::map` and `std::unordered_map` always returns a reference to a mapped value. If the key is missing there is nothing to refer to, so the operator first inserts a new element whose value is value-initialized: `0` for `int` and `""` for `std::string`. The program demonstrates this for both containers and both value types, and its assertions confirm that each container grows from 0 to 1 element after a single read.
+
+That behavior is convenient when you want it: a word counter can write `++counts[word]` and rely on unseen words starting at zero. It is surprising when you only meant to check for a key, because `if (m[key])` adds `key` to the map as a side effect.
+
+When you only want to read, use a lookup that never inserts:
+
+- `m.contains(key)` (C++20) answers yes or no.
+- `m.find(key)` returns an iterator to the element, or `m.end()` if there is none.
+- `m.at(key)` returns a reference to the value, or throws `std::out_of_range` if the key is missing.
+
+Because `operator[]` may insert, it is not available on a `const` map, and it requires a default-constructible mapped type. The program prints with C++23 `std::print`, which formats its arguments into `{}` placeholders exactly like `std::format`.
+'''
+
+pitfalls = [
+  "`if (m[key])` and `if (m[key] == value)` insert `key` as a side effect. Use `contains` or `find` for read-only checks.",
+  "`operator[]` does not compile on a `const` map, because it might have to insert.",
+  "`operator[]` needs a default-constructible mapped type; use `try_emplace` or `insert_or_assign` otherwise.",
+  "Inserting into a `std::unordered_map` can trigger a rehash, which invalidates all of its iterators (references to elements stay valid). Inserting into a `std::map` invalidates nothing.",
+  "The checks in this program are `assert`s, which disappear when it is compiled with `-DNDEBUG`.",
+]
+
+exercises = [
+  "Rewrite each lookup with `contains` and `find` so that the containers stay empty, and update the assertions to match.",
+  "Call `my_map.at(\"missing\")` inside `try`/`catch` and print the exception's `what()` message.",
+  "Count the words of a sentence with `++counts[word]` and print them in alphabetical order. Here inserting on lookup is exactly what you want.",
+  "Use `operator[]` on a `const std::map<std::string, int>&` parameter and read the compiler error.",
+  "Make the mapped type a class without a default constructor, see why `operator[]` no longer compiles, and use `try_emplace` instead.",
+]
+
+[[references]]
+title = "std::map::operator[] (cppreference)"
+url = "https://en.cppreference.com/cpp/container/map/operator_at"
+
+[[references]]
+title = "std::map::contains (cppreference)"
+url = "https://en.cppreference.com/cpp/container/map/contains"
+
+[[references]]
+title = "Value-initialization (cppreference)"
+url = "https://en.cppreference.com/cpp/language/value_initialization"
+
+[[references]]
+title = "std::print (cppreference)"
+url = "https://en.cppreference.com/cpp/io/print"

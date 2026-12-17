@@ -1,0 +1,58 @@
+title = "Integer Factorization by Trial Division"
+summary = "Factor integers from the command line or a file with trial division, in a program split into a header, an implementation file, and a `getopt_long` command-line interface."
+category = "algorithms"
+level = "beginner"
+standard = "C++11"
+tags = ["trial division", "getopt_long", "header files", "include guards", "file I/O", "std::ostream"]
+args = ["1234", "45678"]
+files = ["main.cpp", "factorization_algorithms.hpp", "factorization_algorithms.cpp"]
+
+learn = [
+  "How trial division finds every prime factor by testing divisors only up to the square root of what is left.",
+  "How to split a program into a header with an include guard, an implementation file, and `main.cpp`.",
+  "How to parse short and long options such as `-f FILE` and `--output FILE` with POSIX `getopt_long`.",
+  "How to validate numeric input completely, and report bad input and unreadable files instead of crashing.",
+  "How to write to either standard output or a file through a single `std::ostream*`.",
+]
+
+explanation = '''
+`trial_division(n)` tries the divisors `i = 2, 3, 4, ...` while `i <= n / i`, the overflow-free form of `i * i <= n`. Whenever `i` divides `n`, it records `i` and divides it out, so repeated factors, such as the three 2s in 360, are all found. A composite `i` never divides the remaining `n`, because its own prime factors were removed earlier. When the loop ends, whatever remains above 1 has no divisor up to its square root, so it is prime and becomes the last factor. The loop therefore runs at most about `sqrt(n)` times.
+
+The algorithm lives in its own translation unit. `factorization_algorithms.hpp` declares the function and protects itself with an include guard (`#ifndef`, `#define`, `#endif`) so that including it twice is harmless, and `factorization_algorithms.cpp` defines it. The example's `Makefile` compiles every `.cpp` file in the directory and links the object files together.
+
+`main` parses its options with `getopt_long`: `-h`/`--help`, `-f FILE`/`--file FILE` to read whitespace-separated numbers from a file, and `-o FILE`/`--output FILE` to write the results to a file. The arguments that remain after the options, from `argv[optind]` onward, go through `parse_integer`, which calls `std::stoll` and accepts the text only if every character was used, so `12abc` is rejected rather than read as 12. An invalid number, a file that cannot be opened, or an output file that cannot be created is reported on standard error with exit status 1.
+
+The output stream is chosen at run time by pointing a `std::ostream*` at either `std::cout` or an open `std::ofstream`.
+'''
+
+pitfalls = [
+  "`std::stoll` skips leading whitespace and stops at the first character that cannot belong to the number, so `std::stoll(\"12abc\")` returns 12. Pass a position pointer and check that the whole string was used.",
+  "`std::stoll` reports errors by throwing `std::invalid_argument` or `std::out_of_range`. Uncaught, either one terminates the program; C++17 `std::from_chars` reports errors without exceptions.",
+  "`getopt_long` treats `-12` as an option, so negative numbers must come after `--`, as in `./integer-factorization -- -12`. Numbers below 2 have no prime factors and print an empty list.",
+  "The obvious loop condition `i * i <= n` overflows `long long` once `i` exceeds about 3.04 × 10⁹, which happens for large primes near `LLONG_MAX`. Signed overflow is undefined behavior; `i <= n / i` performs the same test safely.",
+  "A `std::ifstream` that cannot open its file does not throw; every read simply fails. Test the stream, as `main` does with `if (!infile)`, and report the error.",
+]
+
+exercises = [
+  "Print each factorization in exponent form, for example `360 = 2^3 * 3^2 * 5`.",
+  "Divide out 2 first and then test only odd divisors. Time both versions on the prime `1000000000000000003`.",
+  "Factor `9223372036854775783`, the largest prime that fits in a `long long`, and measure how long trial division takes.",
+  "Read numbers from standard input when neither arguments nor `-f` are given, so that the program works in a pipeline.",
+  "Implement Pollard's rho algorithm in `factorization_algorithms.cpp` and add a command-line option that selects the algorithm.",
+]
+
+[[references]]
+title = "Trial division (Wikipedia)"
+url = "https://en.wikipedia.org/wiki/Trial_division"
+
+[[references]]
+title = "getopt_long (Linux manual page)"
+url = "https://man7.org/linux/man-pages/man3/getopt.3.html"
+
+[[references]]
+title = "std::stoi, std::stol, std::stoll (cppreference)"
+url = "https://en.cppreference.com/cpp/string/basic_string/stol"
+
+[[references]]
+title = "Include guard (Wikipedia)"
+url = "https://en.wikipedia.org/wiki/Include_guard"

@@ -1,14 +1,17 @@
+# Posts the coverage report of a pull request's CI run as a comment on the pull request.
+#
+# CI runs pull request code without write access, so it only uploads coverage/coverage-summary.json. This workflow
+# runs afterwards from the default branch with permission to comment. It never runs the pull request's code: it
+# renders the comment with scripts/coverage.mjs from the default branch, which validates the uploaded summary.
 name: Coverage Comment
 
 on:
   workflow_run:
-    workflows: [C++ CI]
+    workflows: [CI]
     types: [completed]
 
 permissions:
-  actions: read
   contents: read
-  pull-requests: write
 
 concurrency:
   group: coverage-comment-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
@@ -16,104 +19,90 @@ concurrency:
 
 jobs:
   comment:
-    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success' }}
+    # Failed runs still have a report when only the coverage targets were missed.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion != 'cancelled' &&
+      github.event.workflow_run.conclusion != 'skipped'
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
     steps:
+      # For workflow_run events the checkout is the default branch, not the pull request.
+      - name: Check out the report renderer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .nvmrc
+            scripts/coverage.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
       - name: Download coverage summary
+        id: download
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-report
           path: coverage-data
           repository: ${{ github.repository }}
           run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ github.token }}
 
-      - name: Create or update coverage comment
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      - name: Render coverage report
+        if: steps.download.outcome == 'success'
         env:
-          LINE_COVERAGE_THRESHOLD: '80'
-          FUNCTION_COVERAGE_THRESHOLD: '80'
-          BRANCH_COVERAGE_THRESHOLD: '70'
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          node scripts/coverage.mjs markdown coverage-data/coverage-summary.json \
+            --repository "${REPOSITORY}" --commit "${COMMIT}" --run-number "${RUN_NUMBER}" --run-url "${RUN_URL}" \
+            > coverage-comment.md
+
+      - name: Create or update the pull request comment
+        if: steps.download.outcome == 'success'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
-            const fs = require('fs');
-            const summary = JSON.parse(fs.readFileSync('coverage-data/summary.json', 'utf8'));
-
-            function readMetric(prefix, label, threshold) {
-              const percent = Number(summary[`${prefix}_percent`]);
-              const covered = Number(summary[`${prefix}_covered`]);
-              const total = Number(summary[`${prefix}_total`]);
-              const valid = Number.isFinite(percent)
-                && Number.isInteger(covered)
-                && Number.isInteger(total)
-                && percent >= 0
-                && percent <= 100
-                && covered >= 0
-                && total >= covered;
-
-              if (!valid) {
-                throw new Error(`Invalid ${label} coverage summary`);
-              }
-
-              return { label, percent, covered, total, threshold };
-            }
-
-            const metrics = [
-              readMetric('line', 'Lines', Number(process.env.LINE_COVERAGE_THRESHOLD)),
-              readMetric('function', 'Functions', Number(process.env.FUNCTION_COVERAGE_THRESHOLD)),
-              readMetric('branch', 'Branches', Number(process.env.BRANCH_COVERAGE_THRESHOLD)),
-            ];
-            const rows = metrics.map((metric) => {
-              const status = metric.percent >= metric.threshold ? 'PASS' : 'FAIL';
-              return `| ${status} | ${metric.label} | ${metric.percent.toFixed(2)}% (${metric.threshold}% target) | ${metric.covered} / ${metric.total} |`;
-            });
+            const fs = require("node:fs");
             const run = context.payload.workflow_run;
-            const associatedPulls = await github.paginate(
-              github.rest.repos.listPullRequestsAssociatedWithCommit,
-              {
-                ...context.repo,
-                commit_sha: run.head_sha,
-                per_page: 100,
-              },
-            );
-            const pull = associatedPulls.find((candidate) =>
-              candidate.state === 'open' && candidate.head.sha === run.head_sha);
+            const owner = run.head_repository?.owner?.login;
+            // Works for forks too, unlike run.pull_requests, which is empty for pull requests from forks.
+            const pulls = owner
+              ? await github.paginate(github.rest.pulls.list, {
+                  ...context.repo,
+                  state: "open",
+                  head: `${owner}:${run.head_branch}`,
+                  per_page: 100,
+                })
+              : [];
+            const pull = pulls.find((candidate) => candidate.head.sha === run.head_sha);
             if (!pull) {
               core.notice(`No open pull request currently points to ${run.head_sha}`);
               return;
             }
 
-            const marker = '<!-- cpp-coverage-report -->';
-            const body = [
-              marker,
-              '## Coverage Report',
-              '',
-              '| Status | Category | Percentage | Covered / Total |',
-              '|:--:|---|---:|---:|',
-              ...rows,
-              '',
-              `[Generated in workflow #${run.run_number}](${run.html_url}) for commit \`${run.head_sha.slice(0, 7)}\` by the C++ coverage workflow.`,
-            ].join('\n');
-
-            const issue_number = pull.number;
+            const marker = "<!-- cpp-coverage-report -->";
+            const body = `${marker}\n${fs.readFileSync("coverage-comment.md", "utf8")}`;
             const comments = await github.paginate(github.rest.issues.listComments, {
               ...context.repo,
-              issue_number,
+              issue_number: pull.number,
               per_page: 100,
             });
-            const previous = comments.find((comment) =>
-              comment.user.type === 'Bot' && comment.body.includes(marker));
-
+            const previous = comments.find(
+              (comment) => comment.user?.login === "github-actions[bot]" && comment.body?.includes(marker),
+            );
             if (previous) {
-              await github.rest.issues.updateComment({
-                ...context.repo,
-                comment_id: previous.id,
-                body,
-              });
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: previous.id, body });
             } else {
-              await github.rest.issues.createComment({
-                ...context.repo,
-                issue_number,
-                body,
-              });
+              await github.rest.issues.createComment({ ...context.repo, issue_number: pull.number, body });
             }

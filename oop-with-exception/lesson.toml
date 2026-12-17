@@ -1,0 +1,52 @@
+title = "Exceptions Thrown from Constructors"
+summary = "See which destructors run when a constructor throws: the half-built object's destructor does not, but its fully constructed members' destructors do."
+category = "oop"
+level = "intermediate"
+standard = "C++98"
+tags = ["constructors", "destructors", "exceptions", "RAII", "object lifetime", "stack unwinding"]
+
+learn = [
+  "The order of construction: members are initialized in declaration order before the constructor body runs.",
+  "Why an object whose constructor throws never starts its lifetime, so its destructor never runs.",
+  "Why members that were already constructed are destroyed while the exception propagates.",
+  "How RAII members make constructors exception-safe without any `try`/`catch`.",
+]
+
+explanation = '''
+`A` has a member `b` of type `B`. Constructing an `A` first constructs `b`, because members are initialized in declaration order before the constructor body runs, and then executes the body of `A::A()`, which prints a message and throws `std::runtime_error`.
+
+An object's lifetime begins only when its initialization completes. Because `A::A()` never completes, there is no `A` to destroy, and `A::~A()` is never called. The member `b`, however, was fully constructed, so the language destroys it while the exception propagates: `B's destructor called.` appears before the `catch` block in `main` prints the exception message.
+
+This rule is the foundation of exception-safe constructors. Anything a constructor acquires through fully constructed members, such as a `std::vector`, a `std::unique_ptr`, or a `std::lock_guard`, is released automatically if a later step throws. Anything acquired through a raw pointer and meant to be released in the destructor leaks, because that destructor never runs.
+'''
+
+pitfalls = [
+  "Releasing resources in the destructor of a class whose constructor can throw leaks them whenever the constructor does throw. Hold them in RAII members instead.",
+  "A function-try-block on a constructor can catch exceptions from member initializers, but it cannot swallow them: the exception is rethrown automatically at the end of the handler.",
+  "Destructors are `noexcept` by default since C++11, so an exception that escapes a destructor calls `std::terminate`.",
+  "Members are initialized in declaration order, not in the order written in the member initializer list. `-Wreorder`, which `-Wall` enables, warns about the difference.",
+]
+
+exercises = [
+  "Add a second member `C c;` declared after `b`, and predict the order of all constructor and destructor messages before running the program.",
+  "Make `A` derive from a base class that also logs its constructor and destructor. When does the base destructor run?",
+  "Add `int* data = new int[100];` to `A`'s constructor before the `throw` and run the default AddressSanitizer build. LeakSanitizer reports the 400 leaked bytes even if `~A()` calls `delete[] data`. Fix it with `std::vector<int>` or `std::unique_ptr<int[]>`.",
+  "Rewrite `A::A()` with a function-try-block and confirm that the exception still reaches `main`.",
+  "Make `B::~B()` throw. GCC rejects that under `-Werror` because destructors are `noexcept` by default; declare `~B() noexcept(false)` and explain why the program still terminates.",
+]
+
+[[references]]
+title = "Constructors and member initializer lists (cppreference)"
+url = "https://en.cppreference.com/cpp/language/constructor"
+
+[[references]]
+title = "Throwing exceptions and stack unwinding (cppreference)"
+url = "https://en.cppreference.com/cpp/language/throw"
+
+[[references]]
+title = "Function-try-block (cppreference)"
+url = "https://en.cppreference.com/cpp/language/function-try-block"
+
+[[references]]
+title = "RAII (cppreference)"
+url = "https://en.cppreference.com/cpp/language/raii"

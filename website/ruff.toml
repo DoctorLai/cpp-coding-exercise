@@ -1,0 +1,8 @@
+# Ruff settings for the website generator, used by `npm run lint` and `npm run format`.
+target-version = "py311"
+line-length = 120
+
+[lint]
+select = ["E", "W", "F", "I", "UP", "B", "SIM", "RUF"]
+# The highlighter's word lists read better as "a b c".split() than as long list literals.
+ignore = ["SIM905"]

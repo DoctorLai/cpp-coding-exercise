@@ -1,0 +1,8 @@
+# Generated output
+_site/
+coverage/
+node_modules/
+package-lock.json
+
+# string.Template placeholders such as $content are not HTML that Prettier can format safely.
+website/templates/
