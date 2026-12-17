@@ -3,7 +3,9 @@
 #include <mutex>
 #include <condition_variable>
 #include <memory>
+#include <syncstream>
 #include <thread>
+#include <utility>
 
 template <typename T> class ThreadSafeQueue
 {
@@ -24,7 +26,7 @@ template <typename T> class ThreadSafeQueue
     {
         std::unique_lock<std::mutex> lock(mutex_);
         cond_var_.wait(lock, [this]() { return !queue_.empty(); });
-        T item = queue_.front();
+        T item = std::move(queue_.front()); // moving also works for move-only types such as std::unique_ptr
         queue_.pop();
         return item;
     }
@@ -65,17 +67,18 @@ main()
     }
 
     // create two threads to demonstrate thread safety
+    // std::osyncstream (C++20) writes each message to std::cout in one piece, so lines from the two threads never mix
     std::thread producer([&tsQueue]() {
         for (int i = 1; i < 10; ++i) {
             tsQueue.enqueue(i);
-            std::cout << "Enqueued: " << i << std::endl;
+            std::osyncstream(std::cout) << "Enqueued: " << i << '\n';
         }
     });
 
     std::thread consumer([&tsQueue]() {
         for (int i = 1; i < 10; ++i) {
             int item = tsQueue.dequeue();
-            std::cout << "Dequeued: " << item << std::endl;
+            std::osyncstream(std::cout) << "Dequeued: " << item << '\n';
         }
     });
 

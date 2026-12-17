@@ -1,5 +1,6 @@
 #include <iostream>
 #include <cassert>
+#include <utility>
 #include "smart_ptr.h"
 
 struct Test
@@ -7,6 +8,11 @@ struct Test
     int x;
     Test(int v) : x(v) { std::cout << "Test(" << x << ") constructed\n"; }
     ~Test() { std::cout << "Test(" << x << ") destroyed\n"; }
+};
+
+struct Node
+{
+    SharedPtr<Node> next;
 };
 
 int
@@ -55,6 +61,40 @@ main()
         assert(wp.lock().get() == nullptr);
     }
     std::cout << "WeakPtr test passed.\n";
+
+    std::cout << "--- Testing WeakPtr copies ---\n";
+    {
+        SharedPtr<Test> sp(new Test(40)); // adopted from a raw pointer, not created by MakeShared
+        WeakPtr<Test> wp = sp;
+        WeakPtr<Test> copy = wp; // each copy holds its own weak reference
+        WeakPtr<Test> assigned;
+        assigned = copy;
+        WeakPtr<Test> moved = std::move(assigned); // a move transfers the reference
+
+        SharedPtr<Test> locked = wp.lock();
+        assert(locked.get() == sp.get());
+        assert(sp.use_count() == 2);
+
+        locked = nullptr;
+        sp = nullptr;
+        assert(wp.expired() && copy.expired() && moved.expired());
+        assert(!assigned.lock()); // the moved-from WeakPtr is empty
+    }
+    std::cout << "WeakPtr copy test passed.\n";
+
+    std::cout << "--- Testing self-referential assignment ---\n";
+    {
+        SharedPtr<Node> head = MakeShared<Node>();
+        head->next = MakeShared<Node>();
+        head->next->next = MakeShared<Node>();
+
+        head = head->next; // the old head owns the right-hand side
+        assert(head.use_count() == 1);
+
+        head = std::move(head->next);
+        assert(head && !head->next);
+    }
+    std::cout << "Self-referential assignment test passed.\n";
 
     return 0;
 }
