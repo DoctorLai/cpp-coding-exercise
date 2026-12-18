@@ -10,7 +10,7 @@ files = ["main.cpp", "factorization_algorithms.hpp", "factorization_algorithms.c
 learn = [
   "How trial division finds every prime factor by testing divisors only up to the square root of what is left.",
   "How to split a program into a header with an include guard, an implementation file, and `main.cpp`.",
-  "How to parse short and long options such as `-f FILE` and `--output FILE` with POSIX `getopt_long`.",
+  "How to parse short and long options such as `-f FILE` and `--output FILE` with `getopt_long`, the GNU extension of POSIX `getopt`.",
   "How to validate numeric input completely, and report bad input and unreadable files instead of crashing.",
   "How to write to either standard output or a file through a single `std::ostream*`.",
 ]

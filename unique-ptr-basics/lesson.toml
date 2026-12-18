@@ -17,7 +17,7 @@ explanation = '''
 
 `make_resource` is a factory that returns ownership. `std::make_unique<Resource>(id)` allocates and constructs the object in one step, so no raw `new` appears in the code, and returning the `unique_ptr` by value moves it to the caller.
 
-The function signatures document ownership. `inspect_resource(const Resource&)` only borrows: the caller keeps ownership, and the function cannot delete the object. `consume_resource(std::unique_ptr<Resource>)` takes the pointer by value, so the caller must hand over ownership explicitly with `std::move`. The resource is destroyed when the parameter `res` goes out of scope at the end of the function, which is why `Resource 1 released` is printed before `r2 no longer owns the resource`.
+The function signatures document ownership. `inspect_resource(const Resource&)` only borrows: the caller keeps ownership, and the function does not own the object and must not delete it. `consume_resource(std::unique_ptr<Resource>)` takes the pointer by value, so the caller must hand over ownership explicitly with `std::move`. The resource is destroyed together with the parameter `res`, no later than the end of the calling statement, which is why `Resource 1 released` is printed before `r2 no longer owns the resource`.
 
 `auto r2 = std::move(r1);` transfers ownership from `r1` to `r2`. `std::move` itself moves nothing; it is a cast that lets the move constructor be selected. Unlike most moved-from objects, a moved-from `std::unique_ptr` is guaranteed to be null, so the program can test `if (!r1)`.
 '''

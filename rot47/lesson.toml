@@ -8,14 +8,14 @@ args = ["w6==@ (@C=5P"]
 output_note = "The program prints no trailing newline, so your shell prompt may appear on the same line as the output."
 
 learn = [
-  "How ROT47 rotates the 94 printable ASCII characters, and why applying it twice restores the input.",
+  "How ROT47 rotates the 94 printable ASCII characters other than space, and why applying it twice restores the input.",
   "How to build a lazy transformation with `input | std::views::transform(f)` and consume it in a range-based `for` loop.",
   "Why read-only text parameters are best taken as `std::string_view`, and how `reserve()` avoids reallocations.",
   "How `[[nodiscard]]` makes the compiler warn when a caller ignores a result.",
 ]
 
 explanation = '''
-ROT47 works on the 94 printable ASCII characters from `!` (code 33) to `~` (code 126). Each one moves 47 places forward and wraps around at the end of the range: `33 + ((c - 33 + 47) % 94)`. Because 47 is exactly half of 94, applying the rotation twice moves a character all the way around, so the same function both encodes and decodes. Characters outside the range, such as spaces, pass through unchanged.
+ROT47 works on the 94 printable ASCII characters other than space, from `!` (code 33) to `~` (code 126). Each one moves 47 places forward and wraps around at the end of the range: `33 + ((c - 33 + 47) % 94)`. Because 47 is exactly half of 94, applying the rotation twice moves a character all the way around, so the same function both encodes and decodes. Characters outside the range, such as spaces, pass through unchanged.
 
 `rot47` never builds an intermediate container. The expression `input | std::views::transform(transform)` creates a view: a lightweight object that calls the lambda on a character only when the loop asks for the next element. Each converted character is appended to `output`, whose capacity was reserved up front so the loop never reallocates.
 

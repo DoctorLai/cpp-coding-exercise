@@ -48,8 +48,8 @@ main(int argc, char* argv[])
     if (num_threads > data_size)
         num_threads = data_size;
 
-    // Guard against int overflow in iota values.
-    if (data_size > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+    // Guard against int overflow in iota values: iota writes 1..data_size and then increments once more.
+    if (data_size >= static_cast<std::size_t>(std::numeric_limits<int>::max())) {
         std::cerr << "data_size too large for vector<int> initialization via iota.\n";
         return 1;
     }

@@ -32,5 +32,5 @@ around its Content Security Policy, and anything that lets a pull request write 
   except `https://`, and the browser script inserts translations as text, never as HTML.
 - Workflows request the least permissions they need and pin every action to a full commit SHA. Pull request code runs
   without write access. The coverage comment workflow never runs pull request code: it validates the uploaded summary
-  and renders it with the script from `main`. Only pushes to `main` deploy the website or update the badges.
+  and renders it with the script from `main`. Only workflow runs on `main`, never pull requests, deploy the website or update the badge.
 - Dependabot keeps the GitHub Actions and the npm development tools up to date.

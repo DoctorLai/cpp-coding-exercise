@@ -30,7 +30,7 @@ pitfalls = [
 exercises = [
   "Add a second member `C c;` declared after `b`, and predict the order of all constructor and destructor messages before running the program.",
   "Make `A` derive from a base class that also logs its constructor and destructor. When does the base destructor run?",
-  "Add `int* data = new int[100];` to `A`'s constructor before the `throw` and run the default AddressSanitizer build. LeakSanitizer reports the 400 leaked bytes even if `~A()` calls `delete[] data`. Fix it with `std::vector<int>` or `std::unique_ptr<int[]>`.",
+  "Give `A` a member `int* data = nullptr;`, set `data = new int[100];` in its constructor before the `throw`, and run the default AddressSanitizer build. LeakSanitizer reports the 400 leaked bytes even if `~A()` calls `delete[] data`. Fix it with `std::vector<int>` or `std::unique_ptr<int[]>`.",
   "Rewrite `A::A()` with a function-try-block and confirm that the exception still reaches `main`.",
   "Make `B::~B()` throw. GCC rejects that under `-Werror` because destructors are `noexcept` by default; declare `~B() noexcept(false)` and explain why the program still terminates.",
 ]

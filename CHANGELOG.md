@@ -22,13 +22,13 @@ The project uses date-based versions because it does not publish a package or re
   targets for all three parts live in `coverage.config.json`.
 - A pull request coverage comment in the style of the Vitest Coverage Report Action, with a status, 🎯 target, and
   covered/total for every metric, plus per-file coverage. CI also adds the report to the run's summary.
-- A Badges workflow that publishes the C++ share and coverage badges to the `badges` branch, and README badges for
-  deployment, coverage, the C++ share, Prettier, and Node.js.
+- A Badges workflow that publishes the C++ share badge to the `badges` branch, and README badges for deployment, the
+  C++ share, Prettier, Node.js, and privacy.
 - A Deploy workflow (`deploy.yaml`) that builds the site for pull requests and deploys it from `main`.
 - `make sanitize`, `make site`, `make site-serve`, `make site-test`, and `make site-coverage`.
 - Tests for `fold-left-fold-right`, `parallel-transform`, `thread-safe-queue`, `unique-ptr-basics`, and
-  `virtual-interface`, and stronger tests for `integer-factorization`, `oop-with-exception`, `smart-ptr`, and
-  `views-zip-enumerate`.
+  `virtual-interface`, and stronger tests for `integer-factorization`, `multithread-sum`, `oop-with-exception`,
+  `smart-ptr`, and `views-zip-enumerate`.
 - `CODE_OF_CONDUCT.md`, `website/README.md`, `.editorconfig`, issue template contact links, and Dependabot updates for
   the npm development tools.
 
@@ -53,6 +53,8 @@ The project uses date-based versions because it does not publish a package or re
 - `fold-left-fold-right`: the right fold that returns the last element is named `fold_right_last`, and its comments
   describe it correctly.
 - `views-zip-enumerate`: the callback parameter no longer defaults to a null function.
+- `multithread-sum`: a data size of exactly `INT_MAX` is refused, because `std::iota` would overflow `int` while
+  filling it.
 - The pull request coverage comment never ran: GitHub matches the workflow names in `workflow_run` triggers as
   patterns, in which `+` is special, so the "C++ CI" workflow could not be matched. It is now named "CI".
 
