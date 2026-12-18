@@ -32,6 +32,7 @@ IMPLICIT_LIBRARIES = frozenset({"-lpthread", "-lm"})
 _FLAG_LINE = re.compile(r"^(CXXFLAGS|LDLIBS)\s*\+=\s*([^#]*)")
 _LOCAL_INCLUDE = re.compile(r'^\s*#\s*include\s*"([^"]+)"')
 _CATEGORY_ID = re.compile(r"^[a-z][a-z0-9-]*$")
+_ADSENSE_CLIENT = re.compile(r"^ca-pub-\d{16}$")
 
 
 class LessonError(ValueError):
@@ -57,6 +58,8 @@ class SiteConfig:
     branch: str
     compiler_explorer: CompilerExplorerConfig
     categories: tuple[str, ...]
+    # The Google AdSense publisher ID while ads are enabled, otherwise empty.
+    adsense_client: str = ""
 
 
 @dataclass(frozen=True)
@@ -173,10 +176,30 @@ def _https_url(table: _Table, key: str) -> str:
     return url
 
 
+def _adsense_client(table: _Table) -> str:
+    """Return the AdSense publisher ID from the optional [adsense] table, or "" while ads are disabled."""
+    data = table.data.get("adsense")
+    if data is None:
+        return ""
+    if not isinstance(data, dict):
+        raise LessonError(f"{table.where}: 'adsense' must be a table")
+    adsense = _Table(data, f"{table.where} [adsense]")
+    adsense.reject_unknown({"enabled", "client"})
+    enabled = adsense.data.get("enabled")
+    if not isinstance(enabled, bool):
+        raise LessonError(f"{adsense.where}: 'enabled' must be true or false")
+    client = adsense.string("client")
+    if not _ADSENSE_CLIENT.match(client):
+        raise LessonError(
+            f"{adsense.where}: 'client' must be an AdSense publisher ID such as 'ca-pub-0123456789012345'"
+        )
+    return client if enabled else ""
+
+
 def load_site_config(path: Path) -> SiteConfig:
     """Load and validate ``website/site.toml``."""
     table = _Table(_read_toml(path), str(path))
-    table.reject_unknown({"repository", "branch", "compiler_explorer", "categories"})
+    table.reject_unknown({"repository", "branch", "compiler_explorer", "categories", "adsense"})
 
     explorer_data = table.data.get("compiler_explorer")
     if not isinstance(explorer_data, dict):
@@ -209,6 +232,7 @@ def load_site_config(path: Path) -> SiteConfig:
             libraries=libraries,
         ),
         categories=categories,
+        adsense_client=_adsense_client(table),
     )
 
 

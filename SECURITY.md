@@ -27,9 +27,12 @@ around its Content Security Policy, and anything that lets a pull request write 
 ## Safeguards
 
 - CI builds and tests every example under AddressSanitizer, ThreadSanitizer, and UndefinedBehaviorSanitizer.
-- The website is static and loads nothing from other sites. Every page has a Content Security Policy that allows only
-  its own script, style sheet, images, and language files. The generator escapes lesson text and rejects every link scheme
-  except `https://`, and the browser script inserts translations as text, never as HTML.
+- The website is static, and every page has a Content Security Policy. The page's only inline script, which the
+  policy allows by its hash, loads the other scripts. Without ads, the policy allows nothing but the site's own files
+  and the hosts of Google Analytics. With Google AdSense enabled, it follows Google's strict policy for AdSense: scripts
+  run only if the inline script loads them, directly or through the scripts that it loaded, and other resources are
+  not restricted. The generator escapes lesson text and rejects every link scheme except `https://`, and the browser
+  script inserts translations as text, never as HTML.
 - Workflows request the least permissions they need and pin every action to a full commit SHA. Pull request code runs
   without write access. The coverage comment workflow never runs pull request code: it validates the uploaded summary
   and renders it with the script from `main`. Only workflow runs on `main`, never pull requests, deploy the website or update the badge.

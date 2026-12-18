@@ -183,6 +183,32 @@ class ValidationTest(unittest.TestCase):
 
 
 class SiteConfigTest(unittest.TestCase):
+    def test_adsense_is_optional_and_validated(self):
+        config = (WEBSITE / "site.toml").read_text(encoding="utf-8").split("[adsense]")[0]
+        client = 'client = "ca-pub-0123456789012345"\n'
+        valid = [
+            ("", ""),
+            ("[adsense]\nenabled = false\n" + client, ""),
+            ("[adsense]\nenabled = true\n" + client, "ca-pub-0123456789012345"),
+        ]
+        invalid = [
+            ("[adsense]\nenabled = 1\n" + client, "true or false"),
+            ('[adsense]\nenabled = true\nclient = "pub-0123456789012345"\n', "publisher ID"),
+            ("[adsense]\nenabled = true\n", "missing required key 'client'"),
+            ("[adsense]\nenabled = true\nslot = 1\n" + client, "unknown key"),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "site.toml"
+            for table, expected in valid:
+                with self.subTest(table=table):
+                    path.write_text(config + table, encoding="utf-8")
+                    self.assertEqual(load_site_config(path).adsense_client, expected)
+            for table, message in invalid:
+                with self.subTest(table=table):
+                    path.write_text(config + table, encoding="utf-8")
+                    with self.assertRaisesRegex(LessonError, message):
+                        load_site_config(path)
+
     def test_category_ids_must_be_unique_lowercase_words(self):
         config = (WEBSITE / "site.toml").read_text(encoding="utf-8")
         for categories, message in (('["oop", "Data Structures"]', "lowercase"), ('["oop", "oop"]', "unique")):

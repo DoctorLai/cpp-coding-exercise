@@ -4,6 +4,23 @@ All notable changes to this repository are documented in this file.
 
 The project uses date-based versions because it does not publish a package or release artifact.
 
+## [2026-12-18]
+
+### Added
+
+- Google Analytics on the website, through the Google tag that every doctorlai.github.io site shares
+  (`https://doctorlai.github.io/ga.js`). It loads only over HTTPS, so local previews are not counted.
+- Google AdSense on the website, configured by the `[adsense]` table in `website/site.toml`: `enabled` switches it on
+  or off, and `client` is the publisher ID.
+
+### Changed
+
+- The inline script in each page's `<head>` loads the page's other scripts. While AdSense is enabled, the Content
+  Security Policy follows Google's strict policy for AdSense; otherwise it allows Google Tag Manager and the Google
+  Analytics hosts besides the site's own files.
+- PRIVACY.md describes the data that Google Analytics collects, the advertising cookies, and how to opt out, and the
+  README privacy badge links to the policy instead of claiming that the site does no tracking.
+
 ## [2026-12-17]
 
 ### Added

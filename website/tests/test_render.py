@@ -2,6 +2,7 @@
 
 import base64
 import contextlib
+import dataclasses
 import hashlib
 import io
 import json
@@ -22,12 +23,14 @@ from build import LANG_DIR, OUTPUT_MARKER, asset_version, build_site, detect_bui
 from i18n import TranslationError, load_catalog  # noqa: E402
 from lessons import LessonError, load_lesson, load_site_config  # noqa: E402
 from render import (  # noqa: E402
+    ADSENSE_SCRIPT,
+    ANALYTICS_SCRIPT,
+    GOOGLE_TAG_MANAGER,
     MAX_OUTPUT_LINES,
     BuildInfo,
     SiteContext,
     block_markdown,
     content_security_policy,
-    head_script,
     inline_markdown,
     plain_text,
     render_lesson,
@@ -51,6 +54,7 @@ class PageParser(HTMLParser):
         self.links: list[str] = []
         self.inline_scripts: list[str] = []
         self.data_blocks: list[str] = []
+        self.external_scripts = 0
         self.csp = ""
         self.inline_styles = 0
         self.event_handlers = 0
@@ -67,6 +71,7 @@ class PageParser(HTMLParser):
         self.event_handlers += any(name.startswith("on") for name in attributes)
         if tag == "meta" and attributes.get("http-equiv") == "Content-Security-Policy":
             self.csp = attributes["content"]
+        self.external_scripts += tag == "script" and "src" in attributes
         if tag == "script" and "src" not in attributes:
             # JSON data blocks never run, so the Content-Security-Policy does not need to allow them.
             self._script = self.data_blocks if attributes.get("type") == "application/json" else self.inline_scripts
@@ -85,10 +90,18 @@ class PageParser(HTMLParser):
 
 
 def parse(path: Path) -> PageParser:
+    return parse_text(path.read_text(encoding="utf-8"))
+
+
+def parse_text(page: str) -> PageParser:
     parser = PageParser()
-    parser.feed(path.read_text(encoding="utf-8"))
+    parser.feed(page)
     parser.close()
     return parser
+
+
+def sha256(text: str) -> str:
+    return base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
 
 
 class InlineMarkdownTest(unittest.TestCase):
@@ -177,6 +190,25 @@ class LessonPageTest(unittest.TestCase):
             self.assertIn(f"../assets/{asset}?v=abc123", page)
         self.assertNotIn("?v=", self.render())
 
+    def test_head_script_loads_every_script_under_the_matching_policy(self):
+        for client in ("", "ca-pub-0123456789012345"):
+            with self.subTest(adsense=bool(client)):
+                config = dataclasses.replace(self.context.config, adsense_client=client)
+                page = parse_text(self.render(config=config, asset_version="abc123"))
+                self.assertEqual(page.external_scripts, 0)
+                (script,) = page.inline_scripts
+                self.assertIn(f"'sha256-{sha256(script)}'", page.csp)
+                self.assertIn(json.dumps("../assets/site.js?v=abc123"), script)
+                self.assertIn(json.dumps(ANALYTICS_SCRIPT), script)
+                self.assertEqual(json.dumps(f"{ADSENSE_SCRIPT}?client={client}") in script, bool(client))
+                if client:
+                    # Google's strict policy for AdSense: scripts are trusted through the hash, nothing else is limited.
+                    self.assertIn("'strict-dynamic'", page.csp)
+                    self.assertNotIn("default-src", page.csp)
+                else:
+                    self.assertIn("default-src 'none'", page.csp)
+                    self.assertIn(GOOGLE_TAG_MANAGER, page.csp)
+
     def test_lesson_text_is_english_and_code_stays_left_to_right(self):
         page = self.render()
         self.assertIn('<h1 lang="en" dir="ltr">', page)
@@ -201,6 +233,7 @@ class SiteBuildTest(unittest.TestCase):
         cls.html_files = sorted(cls.output.rglob("*.html"))
         cls.parsed = {path: parse(path) for path in cls.html_files}
         cls.catalog = load_catalog(LANG_DIR)
+        cls.adsense = bool(load_site_config(CONFIG_PATH).adsense_client)
 
     @classmethod
     def tearDownClass(cls):
@@ -264,13 +297,11 @@ class SiteBuildTest(unittest.TestCase):
         self.assertEqual(len(versions), 1)
 
     def test_pages_satisfy_the_content_security_policy(self):
-        script = head_script(self.catalog)
-        digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
-        self.assertIn(f"'sha256-{digest}'", content_security_policy(script))
         for path, page in self.parsed.items():
             with self.subTest(page=path.name):
-                self.assertEqual(page.csp, content_security_policy(script))
-                self.assertEqual(page.inline_scripts, [script])
+                (script,) = page.inline_scripts
+                self.assertEqual(page.csp, content_security_policy(script, adsense=self.adsense))
+                self.assertEqual(page.external_scripts, 0)
                 self.assertEqual(page.inline_styles, 0)
                 self.assertEqual(page.event_handlers, 0)
 

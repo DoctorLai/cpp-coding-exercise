@@ -5,7 +5,7 @@
 [![C++](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FDoctorLai%2Fcpp-coding-exercise%2Fbadges%2Fcpp.json)](https://github.com/DoctorLai/cpp-coding-exercise/search?l=c%2B%2B)
 [![Last Commit](https://img.shields.io/github/last-commit/DoctorLai/cpp-coding-exercise)](https://github.com/DoctorLai/cpp-coding-exercise/commits/main)
 [![License](https://img.shields.io/github/license/DoctorLai/cpp-coding-exercise)](./LICENSE)
-[![Privacy](https://img.shields.io/badge/privacy-no%20tracking-brightgreen)](./PRIVACY.md)
+[![Privacy](https://img.shields.io/badge/privacy-policy-blue)](./PRIVACY.md)
 [![Stars](https://img.shields.io/github/stars/DoctorLai/cpp-coding-exercise)](https://github.com/DoctorLai/cpp-coding-exercise/stargazers)
 [![Code Style: clang-format](https://img.shields.io/badge/code%20style-clang--format-blue)](./.clang-format)
 [![Code Style: Prettier](https://img.shields.io/badge/code_style-prettier-ff69b4.svg)](https://prettier.io)
