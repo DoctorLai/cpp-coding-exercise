@@ -22,6 +22,7 @@ from build import LANG_DIR, OUTPUT_MARKER, asset_version, build_site, detect_bui
 from i18n import TranslationError, load_catalog  # noqa: E402
 from lessons import LessonError, load_lesson, load_site_config  # noqa: E402
 from render import (  # noqa: E402
+    ANALYTICS_SCRIPT,
     MAX_OUTPUT_LINES,
     BuildInfo,
     SiteContext,
@@ -273,6 +274,15 @@ class SiteBuildTest(unittest.TestCase):
                 self.assertEqual(page.inline_scripts, [script])
                 self.assertEqual(page.inline_styles, 0)
                 self.assertEqual(page.event_handlers, 0)
+
+    def test_every_page_loads_google_analytics_through_the_shared_tag(self):
+        policy = dict(item.split(" ", 1) for item in content_security_policy(head_script(self.catalog)).split("; "))
+        self.assertIn("https://doctorlai.github.io", policy["script-src"])
+        self.assertIn("https://www.googletagmanager.com", policy["script-src"])
+        self.assertIn("https://*.google-analytics.com", policy["connect-src"])
+        for path in self.html_files:
+            with self.subTest(page=path.name):
+                self.assertIn(f'<script async src="{ANALYTICS_SCRIPT}"></script>', path.read_text(encoding="utf-8"))
 
     def test_pages_embed_the_english_messages_that_site_js_needs(self):
         english = self.catalog.english.messages

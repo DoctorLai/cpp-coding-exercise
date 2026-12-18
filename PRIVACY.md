@@ -10,14 +10,24 @@ and user agent, when a badge is loaded.
 ## Learning website
 
 The learning website at https://doctorlai.github.io/cpp-coding-exercise/ is a static site hosted on GitHub Pages, which
-receives standard request metadata under GitHub's privacy terms. The site uses no cookies, analytics, or third-party
-scripts, fonts, or images.
+receives standard request metadata under GitHub's privacy terms. Apart from Google Analytics, the site loads no
+third-party scripts, fonts, or images.
 
-- **Preferences.** The site stores two settings in your browser's local storage, and nowhere else:
+- **Analytics.** The site uses [Google Analytics](https://marketingplatform.google.com/about/analytics/), through the
+  Google tag that all doctorlai.github.io sites share, to count visits and see which lessons people read and how they
+  found them. When you load a page, your browser sends Google the page's address, the address of the page that linked
+  to it, details of your browser and device, such as its language, and your IP address, which Google uses to estimate
+  your approximate location. Google Analytics also stores cookies whose names start with `_ga` in your browser to
+  recognize a returning visitor; they expire two years after your last visit.
+  [How Google uses information from sites or apps that use our services](https://policies.google.com/technologies/partner-sites)
+  explains what Google does with this data. To opt out, block cookies for this site in your browser settings or install
+  the [Google Analytics opt-out browser add-on](https://tools.google.com/dlpage/gaoptout). Copies of the site served
+  over plain HTTP, such as a local preview, do not load Google Analytics.
+- **Preferences.** The site stores two settings in your browser's local storage:
   `cpp-coding-exercise:theme` (light or dark) and `cpp-coding-exercise:language` (the interface language). Clear them
   through your browser's site data settings.
 - **Language.** The site picks the interface language from your browser's language preferences, in your browser, and
-  then downloads that language's file from the same site. Your preferences are not sent anywhere else.
+  then downloads that language's file from the same site.
 - **Compiler Explorer.** A lesson's **Run in Compiler Explorer** button sends that example's source code and compiler
   settings to godbolt.org only when you select it, under Compiler Explorer's privacy policy.
 

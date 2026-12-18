@@ -20,6 +20,13 @@ from lessons import LEVELS, STANDARDS, Lesson, LessonError, SiteConfig, compiler
 
 # Prefix for every localStorage key, so that settings never collide with other sites on the same origin.
 STORAGE_PREFIX = "cpp-coding-exercise:"
+# Google Analytics through the Google tag that every doctorlai.github.io site shares. It loads Google Tag Manager over
+# HTTPS only, so local previews are not counted. The Content Security Policy allows the hosts that Google Analytics
+# uses: https://developers.google.com/tag-platform/security/guides/csp
+ANALYTICS_ORIGIN = "https://doctorlai.github.io"
+ANALYTICS_SCRIPT = f"{ANALYTICS_ORIGIN}/ga.js"
+GOOGLE_TAG_MANAGER = "https://www.googletagmanager.com"
+GOOGLE_ANALYTICS_HOSTS = "https://*.google-analytics.com https://*.google.com https://*.g.doubleclick.net"
 MAX_OUTPUT_LINES = 80
 TEMPLATE = Template((Path(__file__).parent / "templates" / "page.html").read_text(encoding="utf-8"))
 
@@ -113,10 +120,11 @@ def content_security_policy(script: str) -> str:
     return "; ".join(
         [
             "default-src 'none'",
-            f"script-src 'self' 'sha256-{digest}'",
+            f"script-src 'self' 'sha256-{digest}' {ANALYTICS_ORIGIN} {GOOGLE_TAG_MANAGER}",
             "style-src 'self'",
-            "img-src 'self'",
-            "connect-src 'self'",
+            f"img-src 'self' {GOOGLE_TAG_MANAGER} {GOOGLE_ANALYTICS_HOSTS}",
+            f"connect-src 'self' {GOOGLE_TAG_MANAGER} {GOOGLE_ANALYTICS_HOSTS}",
+            f"frame-src {GOOGLE_TAG_MANAGER}",
             "base-uri 'self'",
             "form-action 'none'",
         ]
@@ -352,6 +360,7 @@ def render_page(
         favicon=esc(context.asset_url(root, "favicon.svg")),
         stylesheet=esc(context.asset_url(root, "style.css")),
         site_script=esc(context.asset_url(root, "site.js")),
+        analytics_script=esc(ANALYTICS_SCRIPT),
         head_script=script,
         messages=_script_messages(context.catalog),
         header=_header(context, root),

@@ -27,8 +27,9 @@ around its Content Security Policy, and anything that lets a pull request write 
 ## Safeguards
 
 - CI builds and tests every example under AddressSanitizer, ThreadSanitizer, and UndefinedBehaviorSanitizer.
-- The website is static and loads nothing from other sites. Every page has a Content Security Policy that allows only
-  its own script, style sheet, images, and language files. The generator escapes lesson text and rejects every link scheme
+- The website is static. Every page has a Content Security Policy that allows only its own script, style sheet,
+  images, and language files, plus Google Analytics, which loads through the Google tag shared by doctorlai.github.io
+  sites. The generator escapes lesson text and rejects every link scheme
   except `https://`, and the browser script inserts translations as text, never as HTML.
 - Workflows request the least permissions they need and pin every action to a full commit SHA. Pull request code runs
   without write access. The coverage comment workflow never runs pull request code: it validates the uploaded summary

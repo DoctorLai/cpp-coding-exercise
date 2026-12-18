@@ -59,6 +59,7 @@ right-to-left pages. See [CONTRIBUTING.md](../CONTRIBUTING.md#translating-the-we
 
 ## Security
 
-Every page has a Content Security Policy that allows only the site's own files and the hash of the inline `<head>`
-script. Lesson text is escaped, links must be `https://`, relative, or `#fragment` links, and the browser script never
-inserts HTML. See [SECURITY.md](../SECURITY.md).
+Every page has a Content Security Policy that allows only the site's own files, the hash of the inline `<head>` script,
+and Google Analytics: the Google tag shared by doctorlai.github.io sites (`https://doctorlai.github.io/ga.js`) and the
+Google Tag Manager and Google Analytics hosts that it uses. Lesson text is escaped, links must be `https://`,
+relative, or `#fragment` links, and the browser script never inserts HTML. See [SECURITY.md](../SECURITY.md).
