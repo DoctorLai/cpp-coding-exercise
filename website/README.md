@@ -12,7 +12,7 @@ filters, and translated interface text.
 | `render.py`           | Renders the HTML pages, the Content Security Policy, and the inline theme and language script         |
 | `i18n.py`             | Loads and validates the translations and renders English messages with their translation markers      |
 | `highlight.py`        | A small syntax highlighter for C++ and shell code                                                     |
-| `site.toml`           | Repository URL, branch, category order, and Compiler Explorer settings                                |
+| `site.toml`           | Repository URL, branch, category order, Compiler Explorer settings, and Google AdSense                |
 | `lang/<code>.json`    | Interface text, one file per language; `en.json` is the source of every message                       |
 | `templates/page.html` | The page layout                                                                                       |
 | `assets/`             | `site.js` (browser script), `style.css`, and `favicon.svg`                                            |
@@ -59,7 +59,15 @@ right-to-left pages. See [CONTRIBUTING.md](../CONTRIBUTING.md#translating-the-we
 
 ## Security
 
-Every page has a Content Security Policy that allows only the site's own files, the hash of the inline `<head>` script,
-and Google Analytics: the Google tag shared by doctorlai.github.io sites (`https://doctorlai.github.io/ga.js`) and the
-Google Tag Manager and Google Analytics hosts that it uses. Lesson text is escaped, links must be `https://`,
-relative, or `#fragment` links, and the browser script never inserts HTML. See [SECURITY.md](../SECURITY.md).
+The only script that the HTML of a page runs is the inline one in `<head>`. Besides applying the saved theme and
+language, it loads the page's other scripts: `site.js`, the Google tag shared by doctorlai.github.io sites
+(`https://doctorlai.github.io/ga.js`) for Google Analytics, and Google AdSense while the `[adsense]` table in
+`site.toml` enables it. Every page has a Content Security Policy that trusts the inline script by its hash:
+
+- Without AdSense, the policy allows only the site's own files and the Google Tag Manager and Google Analytics hosts.
+- With AdSense, it follows [Google's strict policy for AdSense](https://support.google.com/adsense/answer/16283098):
+  through `'strict-dynamic'`, the inline script passes its trust to the scripts that it loads and they load in turn,
+  and other resources are not restricted, because the domains that ads use change over time.
+
+Lesson text is escaped, links must be `https://`, relative, or `#fragment` links, and the browser script never inserts
+HTML. See [SECURITY.md](../SECURITY.md).

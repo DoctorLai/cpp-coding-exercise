@@ -10,8 +10,8 @@ and user agent, when a badge is loaded.
 ## Learning website
 
 The learning website at https://doctorlai.github.io/cpp-coding-exercise/ is a static site hosted on GitHub Pages, which
-receives standard request metadata under GitHub's privacy terms. Apart from Google Analytics, the site loads no
-third-party scripts, fonts, or images.
+receives standard request metadata under GitHub's privacy terms. Apart from Google Analytics and Google AdSense ads,
+the site loads no third-party scripts, fonts, or images.
 
 - **Analytics.** The site uses [Google Analytics](https://marketingplatform.google.com/about/analytics/), through the
   Google tag that all doctorlai.github.io sites share, to count visits and see which lessons people read and how they
@@ -23,6 +23,12 @@ third-party scripts, fonts, or images.
   explains what Google does with this data. To opt out, block cookies for this site in your browser settings or install
   the [Google Analytics opt-out browser add-on](https://tools.google.com/dlpage/gaoptout). Copies of the site served
   over plain HTTP, such as a local preview, do not load Google Analytics.
+- **Advertising.** The site shows ads from [Google AdSense](https://adsense.google.com/). Google and its partners use
+  cookies to show and measure ads, including ads based on your earlier visits to this and other websites.
+  [How Google uses cookies in advertising](https://policies.google.com/technologies/ads) explains this. You can turn
+  off personalized ads in [My Ad Center](https://myadcenter.google.com/), or opt out of some other companies' use of
+  cookies for personalized ads at [www.aboutads.info](https://www.aboutads.info/choices/). In the EEA, the UK, and
+  Switzerland, Google shows personalized ads only with your consent.
 - **Preferences.** The site stores two settings in your browser's local storage:
   `cpp-coding-exercise:theme` (light or dark) and `cpp-coding-exercise:language` (the interface language). Clear them
   through your browser's site data settings.

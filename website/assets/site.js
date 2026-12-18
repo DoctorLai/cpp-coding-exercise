@@ -465,5 +465,11 @@ export async function init(win, options = {}) {
 }
 
 if (typeof window !== "undefined" && typeof document !== "undefined") {
-  init(window).catch(() => document.documentElement.classList.remove(PENDING_CLASS));
+  // The inline head script loads this module, which can run before the rest of the page has been parsed.
+  const start = () => init(window).catch(() => document.documentElement.classList.remove(PENDING_CLASS));
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start, { once: true });
+  } else {
+    start();
+  }
 }

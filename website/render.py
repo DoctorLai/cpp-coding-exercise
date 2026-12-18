@@ -27,6 +27,8 @@ ANALYTICS_ORIGIN = "https://doctorlai.github.io"
 ANALYTICS_SCRIPT = f"{ANALYTICS_ORIGIN}/ga.js"
 GOOGLE_TAG_MANAGER = "https://www.googletagmanager.com"
 GOOGLE_ANALYTICS_HOSTS = "https://*.google-analytics.com https://*.google.com https://*.g.doubleclick.net"
+# Google AdSense, enabled and configured by the [adsense] table in site.toml.
+ADSENSE_SCRIPT = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"
 MAX_OUTPUT_LINES = 80
 TEMPLATE = Template((Path(__file__).parent / "templates" / "page.html").read_text(encoding="utf-8"))
 
@@ -97,26 +99,62 @@ class SiteContext:
         return f"{self.config.repository}/edit/{self.config.branch}/{path}"
 
 
+@dataclass(frozen=True)
+class ExternalScript:
+    """A script that the inline head script loads."""
+
+    src: str
+    module: bool = False
+    cross_origin: bool = False
+
+
 def esc(text: str) -> str:
     return html.escape(text, quote=True)
 
 
-def head_script(catalog: Catalog) -> str:
-    """Return the inline script that applies the saved theme and language before the page is painted."""
+def _js_string(text: str) -> str:
+    """Return a JavaScript string literal that is also safe inside an HTML <script> element."""
+    return json.dumps(text).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+
+def head_script(catalog: Catalog, scripts: tuple[ExternalScript, ...] = ()) -> str:
+    """Return the inline script that applies the saved theme and language before the page is painted.
+
+    It also loads the page's other scripts. A strict Content Security Policy, which AdSense requires, trusts only this
+    script, by its hash, and through 'strict-dynamic' the scripts that it adds to the page.
+    """
     languages = [language for language in catalog.ordered() if language.code != DEFAULT_LANGUAGE]
     codes = json.dumps([language.code for language in languages], separators=(",", ":"))
     rtl = json.dumps([language.code for language in languages if language.direction == "rtl"], separators=(",", ":"))
+    loads = "".join(
+        f"f({_js_string(script.src)},{int(script.module)},{int(script.cross_origin)});" for script in scripts
+    )
     return (
         "(function(){try{var d=document.documentElement,s=localStorage,"
         f'p="{STORAGE_PREFIX}",t=s.getItem(p+"theme"),l=s.getItem(p+"language");'
         'if(t==="light"||t==="dark")d.setAttribute("data-theme",t);'
         f'if(l&&{codes}.indexOf(l)>=0){{d.lang=l;if({rtl}.indexOf(l)>=0)d.dir="rtl";d.classList.add("i18n-pending")}}'
-        "}catch(e){}})();"
+        "}catch(e){}"
+        'function f(u,m,c){var e=document.createElement("script");if(m)e.type="module";else e.async=true;'
+        'if(c)e.crossOrigin="anonymous";e.src=u;document.head.appendChild(e)}'
+        f"{loads}}})();"
     )
 
 
-def content_security_policy(script: str) -> str:
+def content_security_policy(script: str, *, adsense: bool = False) -> str:
+    """Return the Content Security Policy of a page whose only inline script is ``script``."""
     digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
+    if adsense:
+        # AdSense supports only a strict policy, because the domains that its code uses change over time:
+        # https://support.google.com/adsense/answer/16283098. Browsers that support 'strict-dynamic' ignore
+        # 'unsafe-inline', https:, and http:, which only keep older browsers working.
+        return "; ".join(
+            [
+                "object-src 'none'",
+                f"script-src 'sha256-{digest}' 'strict-dynamic' 'unsafe-inline' 'unsafe-eval' https: http:",
+                "base-uri 'none'",
+            ]
+        )
     return "; ".join(
         [
             "default-src 'none'",
@@ -351,16 +389,18 @@ def render_page(
         url = context.base_url + ("" if path == "index.html" else path)
         meta.append(f'<link rel="canonical" href="{esc(url)}">')
         meta.append(f'<meta property="og:url" content="{esc(url)}">')
-    script = head_script(context.catalog)
+    adsense_client = context.config.adsense_client
+    scripts = [ExternalScript(context.asset_url(root, "site.js"), module=True), ExternalScript(ANALYTICS_SCRIPT)]
+    if adsense_client:
+        scripts.append(ExternalScript(f"{ADSENSE_SCRIPT}?client={adsense_client}", cross_origin=True))
+    script = head_script(context.catalog, tuple(scripts))
     return TEMPLATE.substitute(
-        csp=content_security_policy(script),
+        csp=content_security_policy(script, adsense=bool(adsense_client)),
         page_title=esc(page_title),
         description=esc(description),
         meta="\n".join(meta),
         favicon=esc(context.asset_url(root, "favicon.svg")),
         stylesheet=esc(context.asset_url(root, "style.css")),
-        site_script=esc(context.asset_url(root, "site.js")),
-        analytics_script=esc(ANALYTICS_SCRIPT),
         head_script=script,
         messages=_script_messages(context.catalog),
         header=_header(context, root),

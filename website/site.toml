@@ -18,3 +18,10 @@ options = "-std=c++23 -O1 -Wall -Wextra"
 # Selecting the library also links it, so "-l<name>" must not be passed as a compiler option.
 [compiler_explorer.libraries]
 tbb = { id = "tbb", version = "202113" }
+
+# Google AdSense. While enabled, every page loads the AdSense code for this publisher ID, which must also be listed in
+# https://doctorlai.github.io/ads.txt. Set enabled = false to remove the code, and the looser Content Security Policy
+# that it needs, from every page.
+[adsense]
+enabled = true
+client = "ca-pub-5311181282559050"
