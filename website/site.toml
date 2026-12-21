@@ -2,6 +2,7 @@
 # All user-visible text, including the site title and the category names, lives in website/lang/en.json.
 
 repository = "https://github.com/DoctorLai/cpp-coding-exercise"
+base_url = "https://doctorlai.github.io/cpp-coding-exercise/"
 branch = "main"
 
 # Category ids in the order of the suggested learning path. Each id needs "category.<id>.title" and

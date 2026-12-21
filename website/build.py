@@ -18,11 +18,12 @@ import re
 import shutil
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from i18n import Catalog, TranslationError, load_catalog
 from lessons import LEVELS, LessonError, capture_output, load_lessons, load_site_config
-from render import BuildInfo, SiteContext, render_index, render_lesson, render_not_found, render_sitemap
+from render import BuildInfo, SiteContext, localized_path, render_index, render_lesson, render_not_found, render_sitemap
 
 WEBSITE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = WEBSITE_DIR.parent
@@ -54,9 +55,9 @@ def _write(path: Path, text: str) -> None:
 def _normalized_base_url(base_url: str) -> str:
     if not base_url:
         return ""
-    if not re.match(r"^https?://[^/\s]+(/\S*)?$", base_url):
-        raise LessonError(f"--base-url must be an absolute http(s) URL; got '{base_url}'")
-    return base_url if base_url.endswith("/") else base_url + "/"
+    if not re.fullmatch(r"https?://[^/?#\s]+(?:/[^?#\s]*)?", base_url):
+        raise LessonError(f"--base-url must be an absolute http(s) URL without a query or fragment; got '{base_url}'")
+    return base_url.rstrip("/") + "/"
 
 
 def detect_build_info(root: Path, commit: str = "", date: str = "") -> BuildInfo | None:
@@ -149,11 +150,18 @@ def build_site(
         build=build,
         asset_version=asset_version(ASSETS_DIR, languages),
     )
-    pages = {"index.html": render_index(context, lessons)}
-    for index, lesson in enumerate(lessons):
-        previous = lessons[index - 1] if index > 0 else None
-        following = lessons[index + 1] if index + 1 < len(lessons) else None
-        pages[f"examples/{lesson.slug}.html"] = render_lesson(context, lesson, previous, following)
+    # The shared 404 needs the actual mount path, not the published URL, when previewing at localhost:8000/.
+    published_url = context.base_url or _normalized_base_url(config.base_url)
+    pages = {}
+    for language in catalog.ordered():
+        code = language.code
+        localized = replace(context, catalog=Catalog(catalog.languages, code), base_url=published_url)
+        pages[localized_path(code, "index.html")] = render_index(localized, lessons)
+        for index, lesson in enumerate(lessons):
+            previous = lessons[index - 1] if index > 0 else None
+            following = lessons[index + 1] if index + 1 < len(lessons) else None
+            path = localized_path(code, f"examples/{lesson.slug}.html")
+            pages[path] = render_lesson(localized, lesson, previous, following)
 
     _prepare_output(output)
     shutil.copytree(ASSETS_DIR, output / "assets")
@@ -162,19 +170,19 @@ def build_site(
     for path, text in pages.items():
         _write(output / path, text)
     _write(output / "404.html", render_not_found(context))
-    if context.base_url:
-        _write(output / "sitemap.xml", render_sitemap(context.base_url, list(pages)))
+    if published_url:
+        _write(output / "sitemap.xml", render_sitemap(published_url, list(pages)))
     return list(pages)
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
+    parser = argparse.ArgumentParser(description=__doc__ and __doc__.split("\n\n", 1)[0])
     parser.add_argument("--root", type=Path, default=REPO_ROOT, help="repository root (default: %(default)s)")
     parser.add_argument("--output", type=Path, default=REPO_ROOT / "_site", help="output directory (default: _site)")
     parser.add_argument("--config", type=Path, default=WEBSITE_DIR / "site.toml", help="site configuration file")
     parser.add_argument("--execute", action="store_true", help="run each built example and include its output")
     parser.add_argument("--timeout", type=float, default=60.0, help="seconds allowed per example run (default: 60)")
-    parser.add_argument("--base-url", default="", help="published site URL; enables canonical links and sitemap.xml")
+    parser.add_argument("--base-url", default="", help="override the published site URL from site.toml")
     parser.add_argument("--commit", default="", help="commit SHA for the version in the footer (default: git HEAD)")
     parser.add_argument("--date", default="", help="YYYY-MM-DD date for the version (default: the commit's date)")
     args = parser.parse_args(argv)

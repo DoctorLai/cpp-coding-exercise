@@ -26,7 +26,7 @@ import {
 } from "../assets/site.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const ORIGIN = "https://example.test/";
+const ORIGIN = "https://example.test/project/";
 const VERSION = "test-version";
 let temporary;
 let site;
@@ -83,20 +83,23 @@ function loadPage(
 
 async function start(page, options = {}) {
   const loaded = loadPage(page, options);
-  const translator = await init(loaded.window, { langBase: new URL("lang/", ORIGIN), version: VERSION });
-  return { ...loaded, translator };
+  const destinations = [];
+  const translator = await init(loaded.window, {
+    langBase: new URL("lang/", ORIGIN),
+    version: VERSION,
+    navigate: (url) => destinations.push(url),
+  });
+  return { ...loaded, translator, destinations };
 }
 
 function languageChanged(document) {
   return new Promise((resolve) => document.addEventListener("site:languagechange", resolve, { once: true }));
 }
 
-async function chooseLanguage(window, code) {
-  const changed = languageChanged(window.document);
+function chooseLanguage(window, code) {
   const select = window.document.querySelector("[data-language-select]");
   select.value = code;
   select.dispatchEvent(new window.Event("change"));
-  await changed;
 }
 
 function visibleCards(document) {
@@ -224,63 +227,80 @@ describe("head script", () => {
 });
 
 describe("language picker", () => {
-  it("translates the page into the browser's language and remembers it", async () => {
+  it("opens the preferred language URL with the current filters and remembers it", async () => {
     const server = languageServer();
-    const { window, document } = await start("index.html", { languages: ["de-DE", "en"], server });
+    const { window, destinations } = await start("index.html", {
+      languages: ["de-DE", "en"],
+      query: "?q=thread&level=advanced#topics",
+      server,
+    });
+    assert.deepEqual(destinations, [`${ORIGIN}de/?q=thread&level=advanced#topics`]);
+    assert.equal(window.localStorage.getItem("cpp-coding-exercise:language"), "de");
+    assert.deepEqual(server.requests, []);
+  });
+
+  it("respects an explicit language URL and uses its embedded messages without fetching", async () => {
+    const server = languageServer();
+    const storage = { "cpp-coding-exercise:language": "ar" };
+    const { document, destinations } = await start("de/index.html", { storage, server });
     const german = messages("de");
-    assert.deepEqual(server.requests, [`${ORIGIN}lang/de.json?v=${VERSION}`]);
+    assert.deepEqual(server.requests, []);
+    assert.deepEqual(destinations, []);
     assert.equal(document.documentElement.lang, "de");
+    assert.equal(document.documentElement.dir, "ltr");
+    assert.ok(!document.documentElement.classList.contains("i18n-pending"));
     assert.equal(document.querySelector('[data-i18n="home.title"]').textContent, german["home.title"]);
     assert.equal(document.querySelector("nav").getAttribute("aria-label"), german["site.nav"]);
     const cards = document.querySelectorAll(".card").length;
     const status = formatText(german["js.filter_status"], { shown: cards, total: cards }, "de");
     assert.equal(document.querySelector("[data-filter-status]").textContent, status);
-    assert.equal(window.localStorage.getItem("cpp-coding-exercise:language"), "de");
     assert.equal(document.querySelector("[data-language-select]").value, "de");
     assert.ok(!document.querySelector("[data-language-picker]").hidden);
   });
 
-  it("restores the original English page exactly", async () => {
-    const { window, document } = await start("examples/smart-ptr.html");
-    const english = document.body.innerHTML;
-    await chooseLanguage(window, "ar");
+  it("switches languages on the same lesson and preserves the section", async () => {
+    const { window, document, destinations } = await start("ar/examples/smart-ptr.html", { query: "#source" });
     assert.equal(document.documentElement.dir, "rtl");
-    assert.notEqual(document.body.innerHTML, english);
     for (const code of document.querySelectorAll("pre")) {
       assert.equal(code.getAttribute("dir"), "ltr");
     }
-    await chooseLanguage(window, "en");
-    assert.equal(document.documentElement.lang, "en");
-    assert.equal(document.documentElement.dir, "ltr");
-    assert.equal(document.body.innerHTML, english);
+    chooseLanguage(window, "zh-CN");
+    assert.equal(destinations[0], `${ORIGIN}zh-CN/examples/smart-ptr.html#source`);
+    chooseLanguage(window, "en");
+    assert.equal(destinations[1], `${ORIGIN}examples/smart-ptr.html#source`);
     assert.equal(window.localStorage.getItem("cpp-coding-exercise:language"), "en");
   });
 
-  it("uses the language's plural rules for counts", async () => {
-    const { document } = await start("examples/smart-ptr.html", { languages: ["ru"] });
-    const element = document.querySelector('[data-i18n="lesson.lines"]');
-    const count = JSON.parse(element.getAttribute("data-i18n-params")).count;
-    const form = selectForm(messages("ru")["lesson.lines"], count, "ru");
-    assert.equal(element.textContent, formatText(form, { count }, "ru"));
+  it("renders file counts with each language's plural rules and digits", () => {
+    for (const code of ["ru", "pl", "ar", "cs", "bn", "fa"]) {
+      const { document } = loadPage(`${code}/examples/smart-ptr.html`);
+      const element = document.querySelector('[data-i18n="lesson.files"]');
+      const count = JSON.parse(element.getAttribute("data-i18n-params")).count;
+      const form = selectForm(messages(code)["lesson.files"], count, code);
+      assert.equal(element.textContent, formatText(form, { count }, code));
+    }
   });
 
-  it("falls back to English when a language file cannot be loaded", async () => {
+  it("falls back to English on the shared 404 when a language file cannot be loaded", async () => {
     const storage = { "cpp-coding-exercise:language": "fr" };
-    const { document } = await start("index.html", { storage, server: languageServer({ fail: true }) });
+    const server = languageServer({ fail: true });
+    const { document } = await start("404.html", { storage, server });
+    assert.deepEqual(server.requests, [`${ORIGIN}lang/fr.json?v=${VERSION}`]);
     assert.equal(document.documentElement.lang, "en");
     assert.ok(!document.documentElement.classList.contains("i18n-pending"));
     assert.equal(document.querySelector("[data-language-select]").value, "en");
-    assert.equal(document.querySelector('[data-i18n="home.title"]').textContent, messages("en")["home.title"]);
+    assert.equal(document.querySelector("h1").textContent, messages("en")["notfound.title"]);
   });
 
   it("keeps the most recent choice when an earlier download finishes later", async () => {
     let releaseFrench;
     const delays = { fr: new Promise((resolve) => (releaseFrench = resolve)) };
-    const { window, document } = await start("index.html", { server: languageServer({ delays }) });
+    const { window, document } = await start("404.html", { server: languageServer({ delays }) });
     const select = document.querySelector("[data-language-select]");
-    select.value = "fr";
-    select.dispatchEvent(new window.Event("change"));
-    await chooseLanguage(window, "de");
+    const changed = languageChanged(document);
+    chooseLanguage(window, "fr");
+    chooseLanguage(window, "de");
+    await changed;
     releaseFrench();
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(document.documentElement.lang, "de");
@@ -354,7 +374,7 @@ describe("lesson filters", () => {
   });
 
   it("matches the translated level names", async () => {
-    const { window, document } = await start("index.html", { languages: ["de"] });
+    const { window, document } = await start("de/index.html");
     const input = document.querySelector("#search");
     input.value = messages("de")["level.advanced"];
     input.dispatchEvent(new window.Event("input"));
@@ -381,7 +401,7 @@ describe("copy buttons", () => {
 
   it("reports a failed copy in the current language", async () => {
     const clipboard = { writeText: async () => Promise.reject(new Error("denied")) };
-    const { document } = await start("examples/smart-ptr.html", { clipboard, languages: ["de"] });
+    const { document } = await start("de/examples/smart-ptr.html", { clipboard });
     const button = document.querySelector("button[data-copy]");
     button.click();
     await new Promise((resolve) => setImmediate(resolve));

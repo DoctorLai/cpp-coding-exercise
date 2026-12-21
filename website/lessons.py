@@ -60,6 +60,7 @@ class SiteConfig:
     categories: tuple[str, ...]
     # The Google AdSense publisher ID while ads are enabled, otherwise empty.
     adsense_client: str = ""
+    base_url: str = ""
 
 
 @dataclass(frozen=True)
@@ -199,7 +200,7 @@ def _adsense_client(table: _Table) -> str:
 def load_site_config(path: Path) -> SiteConfig:
     """Load and validate ``website/site.toml``."""
     table = _Table(_read_toml(path), str(path))
-    table.reject_unknown({"repository", "branch", "compiler_explorer", "categories", "adsense"})
+    table.reject_unknown({"repository", "base_url", "branch", "compiler_explorer", "categories", "adsense"})
 
     explorer_data = table.data.get("compiler_explorer")
     if not isinstance(explorer_data, dict):
@@ -225,6 +226,7 @@ def load_site_config(path: Path) -> SiteConfig:
 
     return SiteConfig(
         repository=_https_url(table, "repository").rstrip("/"),
+        base_url=table.string("base_url", required=False),
         branch=table.string("branch"),
         compiler_explorer=CompilerExplorerConfig(
             compiler=explorer.string("compiler"),

@@ -94,6 +94,9 @@ class CatalogValidationTest(unittest.TestCase):
         catalog = self.load({"en.json": ENGLISH, "de.json": german})
         self.assertEqual([language.code for language in catalog.ordered()], ["en", "de"])
         self.assertEqual(catalog.missing("de"), ["page.source", "page.status"])
+        localized = Catalog(catalog.languages, "de")
+        self.assertEqual(localized.text("page.files", count=1), "eine Datei")
+        self.assertEqual(localized.text("page.status", shown=1, total=2), "Showing 1 of 2")
 
     def test_english_is_required(self):
         with self.assertRaisesRegex(TranslationError, "en.json is missing"):

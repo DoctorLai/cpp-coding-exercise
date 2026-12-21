@@ -18,8 +18,8 @@
 [![Forks](https://img.shields.io/github/forks/DoctorLai/cpp-coding-exercise)](https://github.com/DoctorLai/cpp-coding-exercise/forks)
 [![Open Issues](https://img.shields.io/github/issues/DoctorLai/cpp-coding-exercise)](https://github.com/DoctorLai/cpp-coding-exercise/issues)
 [![Node.js](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDoctorLai%2Fcpp-coding-exercise%2Fmain%2Fpackage.json&query=%24.engines.node&label=node&logo=node.js&logoColor=white&color=5FA04E)](./.nvmrc)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/DoctorLai/cpp-coding-exercise)
 [![Website](https://img.shields.io/badge/learn-online-0969da)](https://doctorlai.github.io/cpp-coding-exercise/)
+[Ask DeepWiki](https://deepwiki.com/DoctorLai/cpp-coding-exercise)
 
 A collection of **modern C++ coding examples** and small exercises focused on correctness, clarity, and real-world patterns.
 
@@ -305,9 +305,11 @@ The [website](https://doctorlai.github.io/cpp-coding-exercise/) turns every exam
 - exercises, links to further reading, and a **Run in Compiler Explorer** button
 
 The home page groups the lessons by topic and filters them by text and level. The interface comes in 25 languages,
-including Simplified and Traditional Chinese and the right-to-left Arabic, Persian, and Hebrew; the lessons themselves
-are in English. The site follows the system's light or dark theme until you choose one, and the footer shows the
-version, the date and commit of the build (for example, `Version: 2026-12-17 (abc1234)`).
+including [Simplified Chinese](https://doctorlai.github.io/cpp-coding-exercise/zh-CN/),
+[Traditional Chinese](https://doctorlai.github.io/cpp-coding-exercise/zh-TW/), and the right-to-left languages Arabic,
+Persian, and Hebrew. Each language has its own URL and HTML; lesson text stays in English. The site follows the system's
+light or dark theme until you choose one. The footer shows the build date and commit (for example,
+`Version: 2026-12-17 (abc1234)`).
 
 [website/build.py](./website/build.py) generates the site using only the Python standard library. It discovers examples
 the same way the top-level `Makefile` does and reads each example's `lesson.toml`; see

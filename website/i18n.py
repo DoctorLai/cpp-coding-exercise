@@ -4,11 +4,9 @@ Every ``website/lang/<code>.json`` file describes one language::
 
     {"meta": {"name": "Deutsch", "dir": "ltr"}, "messages": {"section.learn": "Was du lernst", ...}}
 
-English (``en.json``) is the source of every message: Python renders the English pages, and ``site.js`` swaps in
-another language at run time, falling back to English for any message that a translation lacks. A message is
-either a string or, when it depends on a number, an object keyed by plural category (``zero``, ``one``, ``two``,
-``few``, ``many``, ``other``) whose form ``site.js`` picks with ``Intl.PluralRules``. ``{name}`` placeholders take
-a parameter value or, for a slot, an element of the page such as a link.
+Python renders each language at build time, falling back to English (``en.json``) for missing messages.
+A message is either a string or an object keyed by plural category. ``{name}`` placeholders take a parameter
+value or, for a slot, an element of the page such as a link.
 """
 
 from __future__ import annotations
@@ -27,6 +25,10 @@ DIRECTIONS = ("ltr", "rtl")
 _CODE = re.compile(r"^[a-z]{2,3}(?:-[A-Z]{2})?$")
 _KEY = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$")
 _PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
+_DIGITS = {
+    "bn": str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯"),
+    "fa": str.maketrans("0123456789,", "۰۱۲۳۴۵۶۷۸۹٬"),
+}
 
 Message = str | dict[str, str]
 
@@ -112,14 +114,39 @@ def _check_translation(language: Language, english: Language, where: str) -> Non
                 )
 
 
-class Catalog:
-    """All languages, with helpers that render English messages into HTML."""
+def _plural_category(code: str, count: int) -> str:
+    """CLDR cardinal rules for integer file and line counts in the site's languages."""
+    if code in {"ru", "uk", "pl"}:
+        if count == 1 or (code != "pl" and count % 10 == 1 and count % 100 != 11):
+            return "one"
+        return "few" if 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14 else "many"
+    if code == "ar":
+        if count in (0, 1, 2):
+            return ("zero", "one", "two")[count]
+        if 3 <= count % 100 <= 10:
+            return "few"
+        return "many" if count % 100 >= 11 else "other"
+    if code == "cs" and 2 <= count <= 4:
+        return "few"
+    if code == "he" and count == 2:
+        return "two"
+    if count == 0 and code in {"bn", "fa", "fr", "hi", "pt-BR"}:
+        return "one"
+    if count and count % 1_000_000 == 0 and code in {"es", "fr", "it", "pt-BR"}:
+        return "many"
+    return "one" if count == 1 else "other"
 
-    def __init__(self, languages: Mapping[str, Language]) -> None:
+
+class Catalog:
+    """All languages, with helpers that render the active language into HTML."""
+
+    def __init__(self, languages: Mapping[str, Language], code: str = DEFAULT_LANGUAGE) -> None:
         if DEFAULT_LANGUAGE not in languages:
             raise TranslationError(f"the default language file {DEFAULT_LANGUAGE}.json is missing")
         self.languages = dict(languages)
         self.english = self.languages[DEFAULT_LANGUAGE]
+        self.language = self.languages[code]
+        self.messages = self.english.messages | self.language.messages
 
     def ordered(self) -> list[Language]:
         """English first, then the other languages by code."""
@@ -137,26 +164,29 @@ class Catalog:
 
     def _form(self, key: str, params: Mapping[str, object]) -> str:
         try:
-            message = self.english.messages[key]
+            message = self.messages[key]
         except KeyError as error:
             raise TranslationError(f"en.json has no message '{key}'") from error
         if isinstance(message, dict):
-            if "count" not in params:
+            count = params.get("count")
+            if not isinstance(count, int):
                 raise TranslationError(f"message '{key}' has plural forms and needs a 'count' parameter")
-            return message["one"] if params["count"] == 1 and "one" in message else message["other"]
+            code = self.language.code if key in self.language.messages else DEFAULT_LANGUAGE
+            return message.get(_plural_category(code, count), message["other"])
         return message
 
-    @staticmethod
-    def _value(value: object) -> str:
-        return format(value, ",") if isinstance(value, int) and not isinstance(value, bool) else str(value)
+    def _value(self, value: object) -> str:
+        if isinstance(value, int) and not isinstance(value, bool):
+            return format(value, ",").translate(_DIGITS.get(self.language.code, {}))
+        return str(value)
 
     def text(self, key: str, **params: object) -> str:
-        """Return the English message as plain text with its parameters filled in."""
+        """Return a plain text message with its parameters filled in."""
         form = self._form(key, params)
         return _PLACEHOLDER.sub(lambda match: self._value(params.get(match.group(1), match.group(0))), form)
 
     def markup(self, key: str, slots: Mapping[str, str] | None = None, **params: object) -> str:
-        """Return the English message as escaped HTML, inserting each slot's element markup."""
+        """Return a message as escaped HTML, inserting each slot's element markup."""
         slots = slots or {}
         for name, element in slots.items():
             if f'data-i18n-slot="{name}"' not in element:
