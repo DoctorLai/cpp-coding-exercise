@@ -64,6 +64,17 @@ ICON_SUN = (
 ENGLISH = ' lang="en" dir="ltr"'
 
 
+def localized_path(code: str, path: str) -> str:
+    """Keep the original English URLs and put other languages in their own directories."""
+    return path if code == DEFAULT_LANGUAGE else f"{code}/{path}"
+
+
+def _page_url(root: str, path: str) -> str:
+    if path == "index.html" or path.endswith("/index.html"):
+        path = path.removesuffix("index.html")
+    return root + path or "./"
+
+
 @dataclass(frozen=True)
 class BuildInfo:
     """The commit that a build comes from, shown as the site's version."""
@@ -85,9 +96,13 @@ class SiteContext:
     # Hash of the static files, appended to their URLs so that a new deployment is never mixed with cached files.
     asset_version: str = ""
 
+    def site_root(self, root: str) -> str:
+        """Go from the language's home directory to the shared site root."""
+        return root if self.catalog.language.code == DEFAULT_LANGUAGE else root + "../"
+
     def asset_url(self, root: str, name: str) -> str:
         query = f"?v={self.asset_version}" if self.asset_version else ""
-        return f"{root}assets/{name}{query}"
+        return f"{self.site_root(root)}assets/{name}{query}"
 
     def blob_url(self, path: str) -> str:
         return f"{self.config.repository}/blob/{self.config.branch}/{path}"
@@ -133,7 +148,8 @@ def head_script(catalog: Catalog, scripts: tuple[ExternalScript, ...] = ()) -> s
         "(function(){try{var d=document.documentElement,s=localStorage,"
         f'p="{STORAGE_PREFIX}",t=s.getItem(p+"theme"),l=s.getItem(p+"language");'
         'if(t==="light"||t==="dark")d.setAttribute("data-theme",t);'
-        f'if(l&&{codes}.indexOf(l)>=0){{d.lang=l;if({rtl}.indexOf(l)>=0)d.dir="rtl";d.classList.add("i18n-pending")}}'
+        f'if(d.lang==="{DEFAULT_LANGUAGE}"&&l&&{codes}.indexOf(l)>=0){{d.lang=l;'
+        f'if({rtl}.indexOf(l)>=0)d.dir="rtl";d.classList.add("i18n-pending")}}'
         "}catch(e){}"
         'function f(u,m,c){var e=document.createElement("script");if(m)e.type="module";else e.async=true;'
         'if(c)e.crossOrigin="anonymous";e.src=u;document.head.appendChild(e)}'
@@ -299,12 +315,17 @@ def _list(items: tuple[str, ...], tag: str = "ul", css: str = "") -> str:
     return f"<{tag}{class_attr}{ENGLISH}>{body}</{tag}>"
 
 
-def _header(context: SiteContext, root: str) -> str:
+def _header(context: SiteContext, root: str, path: str | None) -> str:
     t = context.catalog
-    options = "".join(
-        f'<option value="{language.code}" lang="{language.code}">{esc(language.name)}</option>'
-        for language in t.ordered()
-    )
+    options = []
+    for language in t.ordered():
+        code = language.code
+        selected = " selected" if code == t.language.code else ""
+        target = ""
+        if path is not None:
+            href = _page_url(context.site_root(root), localized_path(code, path))
+            target = f' data-href="{esc(href)}"'
+        options.append(f'<option value="{code}" lang="{code}"{target}{selected}>{esc(language.name)}</option>')
     return f"""<a class="skip-link" href="#main"{t.attrs("site.skip")}>{t.markup("site.skip")}</a>
 <header class="site-header">
   <div class="wrap header-inner">
@@ -322,7 +343,7 @@ def _header(context: SiteContext, root: str) -> str:
       <label class="language-picker" data-language-picker hidden>
         {element(t, "span", "site.language", ' class="visually-hidden"')}
         {ICON_GLOBE}
-        <select data-language-select>{options}</select>
+        <select data-language-select>{"".join(options)}</select>
       </label>
       <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" hidden>
         {ICON_MOON}
@@ -362,8 +383,8 @@ def _footer(context: SiteContext) -> str:
 
 
 def _script_messages(catalog: Catalog) -> str:
-    """Return the English messages that site.js composes at run time, as JSON that is safe inside <script>."""
-    messages = {key: value for key, value in catalog.english.messages.items() if key.startswith("js.")}
+    """Return the messages that site.js composes at run time, as JSON that is safe inside <script>."""
+    messages = {key: value for key, value in catalog.messages.items() if key.startswith("js.")}
     encoded = json.dumps(messages, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     return encoded.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
@@ -371,30 +392,43 @@ def _script_messages(catalog: Catalog) -> str:
 def render_page(
     context: SiteContext,
     *,
-    path: str,
+    path: str | None,
     title: str,
     description: str,
     content: str,
     root: str,
+    keywords: tuple[str, ...] = (),
     page_type: str = "website",
 ) -> str:
     """Wrap page content in the shared layout."""
-    site_title = context.catalog.text("site.title")
+    t = context.catalog
+    site_title = t.text("site.title")
     page_title = title if title == site_title else f"{title} · {site_title}"
     meta = [f'<meta property="og:site_name" content="{esc(site_title)}">']
     meta.append(f'<meta property="og:title" content="{esc(title)}">')
     meta.append(f'<meta property="og:description" content="{esc(description)}">')
     meta.append(f'<meta property="og:type" content="{page_type}">')
-    if context.base_url:
-        url = context.base_url + ("" if path == "index.html" else path)
+    if path is None:
+        meta.append('<meta name="robots" content="noindex">')
+    else:
+        terms = ", ".join((site_title, *keywords))
+        meta.append(f'<meta name="keywords" content="{esc(terms)}">')
+    if path is not None and context.base_url:
+        url = _page_url(context.base_url, localized_path(t.language.code, path))
         meta.append(f'<link rel="canonical" href="{esc(url)}">')
         meta.append(f'<meta property="og:url" content="{esc(url)}">')
+        for language in t.ordered():
+            alternate = _page_url(context.base_url, localized_path(language.code, path))
+            meta.append(f'<link rel="alternate" hreflang="{language.code}" href="{esc(alternate)}">')
+        meta.append(f'<link rel="alternate" hreflang="x-default" href="{esc(_page_url(context.base_url, path))}">')
     adsense_client = context.config.adsense_client
     scripts = [ExternalScript(context.asset_url(root, "site.js"), module=True), ExternalScript(ANALYTICS_SCRIPT)]
     if adsense_client:
         scripts.append(ExternalScript(f"{ADSENSE_SCRIPT}?client={adsense_client}", cross_origin=True))
     script = head_script(context.catalog, tuple(scripts))
     return TEMPLATE.substitute(
+        language=t.language.code,
+        direction=t.language.direction,
         csp=content_security_policy(script, adsense=bool(adsense_client)),
         page_title=esc(page_title),
         description=esc(description),
@@ -403,7 +437,7 @@ def render_page(
         stylesheet=esc(context.asset_url(root, "style.css")),
         head_script=script,
         messages=_script_messages(context.catalog),
-        header=_header(context, root),
+        header=_header(context, root, path),
         content=content,
         footer=_footer(context),
     )
@@ -503,6 +537,7 @@ def render_index(context: SiteContext, lessons: list[Lesson]) -> str:
         path="index.html",
         title=t.text("site.title"),
         description=t.text("site.description"),
+        keywords=(*standards, *(t.text(f"category.{category}.title") for category in categories)),
         content=content,
         root="",
     )
@@ -659,8 +694,9 @@ def render_lesson(context: SiteContext, lesson: Lesson, previous: Lesson | None,
             f'<a class="pager-next" rel="next" href="{following.slug}.html">'
             f"{element(t, 'span', 'lesson.next')}<strong{ENGLISH}>{esc(following.title)}</strong></a>"
         )
-    category_href = f' href="../index.html#topic-{lesson.category}"'
-    category_link = element(t, "a", f"category.{lesson.category}.title", category_href)
+    category_key = f"category.{lesson.category}.title"
+    category = t.text(category_key)
+    category_link = element(t, "a", category_key, f' href="../index.html#topic-{lesson.category}"')
     edit_href = f' href="{esc(context.edit_url(f"{lesson.slug}/lesson.toml"))}"'
     run = element(t, "span", "lesson.run")
     tags = "".join(f"<li>{esc(tag)}</li>" for tag in lesson.tags)
@@ -696,11 +732,15 @@ def render_lesson(context: SiteContext, lesson: Lesson, previous: Lesson | None,
   <nav class="pager"{t.attribute({"aria-label": "lesson.pager"})}>{"".join(pager)}</nav>
 </article>
 """
+    description = plain_text(lesson.summary)
+    if t.language.code != DEFAULT_LANGUAGE:
+        description = f"{category} ({lesson.standard}) · {description}"
     return render_page(
         context,
         path=f"examples/{lesson.slug}.html",
         title=lesson.title,
-        description=plain_text(lesson.summary),
+        description=description,
+        keywords=(category, lesson.standard, *lesson.tags),
         content=content,
         root="../",
         page_type="article",
@@ -721,18 +761,16 @@ def render_not_found(context: SiteContext) -> str:
 """
     return render_page(
         context,
-        path="404.html",
+        path=None,
         title=t.text("notfound.title"),
-        description=t.text("site.description"),
+        description=t.text("notfound.text"),
         content=content,
         root=root,
     )
 
 
 def render_sitemap(base_url: str, paths: list[str]) -> str:
-    entries = "".join(
-        f"  <url><loc>{xml_escape(base_url + ('' if path == 'index.html' else path))}</loc></url>\n" for path in paths
-    )
+    entries = "".join(f"  <url><loc>{xml_escape(_page_url(base_url, path))}</loc></url>\n" for path in paths)
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

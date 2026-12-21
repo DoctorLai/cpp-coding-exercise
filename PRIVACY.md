@@ -32,8 +32,9 @@ the site loads no third-party scripts, fonts, or images.
 - **Preferences.** The site stores two settings in your browser's local storage:
   `cpp-coding-exercise:theme` (light or dark) and `cpp-coding-exercise:language` (the interface language). Clear them
   through your browser's site data settings.
-- **Language.** The site picks the interface language from your browser's language preferences, in your browser, and
-  then downloads that language's file from the same site.
+- **Language.** The browser uses your saved choice or language preferences to open a page on the same site. The
+  language code is part of the page address for languages other than English. The shared 404 page downloads a
+  translation file from the same site instead.
 - **Compiler Explorer.** A lesson's **Run in Compiler Explorer** button sends that example's source code and compiler
   settings to godbolt.org only when you select it, under Compiler Explorer's privacy policy.
 

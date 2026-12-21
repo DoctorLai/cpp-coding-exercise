@@ -1,18 +1,18 @@
 # Website generator
 
-This folder builds the [learning website](https://doctorlai.github.io/cpp-coding-exercise/): one lesson page per
-example, a home page that groups and filters the lessons, and a 404 page. The generator uses only the Python standard
-library (3.11+), and the pages work without JavaScript; the browser script adds the theme toggle, copy buttons, lesson
-filters, and translated interface text.
+This folder builds the [learning website](https://doctorlai.github.io/cpp-coding-exercise/): a home page and one
+lesson per example in each interface language, plus a shared 404 page. The generator uses only the Python standard
+library (3.11+). The translated pages work without JavaScript; the browser script adds the language picker, theme
+toggle, copy buttons, and lesson filters.
 
 | Path                  | Purpose                                                                                               |
 | --------------------- | ----------------------------------------------------------------------------------------------------- |
 | `build.py`            | Command line: loads the configuration, lessons, and translations, renders the pages into `_site/`     |
 | `lessons.py`          | Finds the examples, validates each `lesson.toml`, captures output, and builds Compiler Explorer links |
 | `render.py`           | Renders the HTML pages, the Content Security Policy, and the inline theme and language script         |
-| `i18n.py`             | Loads and validates the translations and renders English messages with their translation markers      |
+| `i18n.py`             | Validates translations and renders messages with English fallback                                     |
 | `highlight.py`        | A small syntax highlighter for C++ and shell code                                                     |
-| `site.toml`           | Repository URL, branch, category order, Compiler Explorer settings, and Google AdSense                |
+| `site.toml`           | Published and repository URLs, branch, category order, Compiler Explorer settings, and Google AdSense |
 | `lang/<code>.json`    | Interface text, one file per language; `en.json` is the source of every message                       |
 | `templates/page.html` | The page layout                                                                                       |
 | `assets/`             | `site.js` (browser script), `style.css`, and `favicon.svg`                                            |
@@ -29,21 +29,20 @@ npm run build:site     # render quickly, without building or running the example
 npm run test:js        # browser script tests
 ```
 
-`python3 website/build.py --help` lists every option. `--base-url` adds canonical links and `sitemap.xml`, and
-`--commit` and `--date` override the version that is otherwise read from git.
+`python3 website/build.py --help` lists every option. `--base-url` overrides `base_url` in `site.toml` for canonical
+URLs, `hreflang` alternates, Open Graph URLs, and `sitemap.xml`. `--commit` and `--date` override the version read
+from git.
 
 ## How translation works
 
-1. `render.py` renders every page in English from `lang/en.json`. Each translatable element carries its message key in
-   `data-i18n` and any parameters, such as a count, in `data-i18n-params`. Links and code inside a message are marked
-   with `data-i18n-slot`, so a translation can move them without copying their markup. Translatable attributes, such as
-   `aria-label`, are listed in `data-i18n-attr`.
-2. `assets/site.js` chooses a language: the saved choice, or else the best match for the browser's preferred languages.
-   It downloads `lang/<code>.json`, replaces the text of the marked elements while keeping their slots, picks plural
-   forms with `Intl.PluralRules`, and sets the page's `lang` and `dir`. Translations are always inserted as text.
-   Choosing English restores the original content.
-3. An inline script in `<head>` applies the saved theme and the saved language's text direction before the page is
-   painted. While a saved translation loads, the interface text stays hidden for at most one second.
+1. The build keeps English at the site root and writes each other language under its code, for example
+   `zh-CN/index.html` and `zh-CN/examples/rot47.html`. View Source shows the translated interface, `lang`, `dir`,
+   title, description, and keywords. Lesson metadata combines the translated topic with the English summary and tags.
+2. On an English URL, `assets/site.js` opens the saved language or the best match for the browser's preferred
+   languages. A language-specific URL takes precedence. The picker opens the same page in the chosen language,
+   preserving filters and the section fragment.
+3. GitHub Pages serves a single `404.html` for missing paths. Only that page loads `lang/<code>.json` to translate
+   marked elements and attributes in place. It is excluded from indexing and the sitemap.
 
 Lesson content, such as explanations and code, stays in English and keeps `lang="en"` and left-to-right direction on
 right-to-left pages. See [CONTRIBUTING.md](../CONTRIBUTING.md#translating-the-website) for the translation file format.

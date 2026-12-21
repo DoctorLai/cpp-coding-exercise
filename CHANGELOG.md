@@ -4,6 +4,14 @@ All notable changes to this repository are documented in this file.
 
 The project uses date-based versions because it does not publish a package or release artifact.
 
+## [2026-12-21]
+
+### Changed
+
+- The website renders each interface language at its own URL, with descriptions, keywords, canonical links,
+  language alternates, and sitemap entries. The language picker preserves the current lesson, section, and filters.
+- The README links to DeepWiki without loading its broken badge.
+
 ## [2026-12-18]
 
 ### Added

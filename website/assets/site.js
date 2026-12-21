@@ -167,9 +167,9 @@ function renderMessage(doc, element, template, params, locale) {
 
 /**
  * Translates the elements marked with data-i18n and data-i18n-attr. Translations are always inserted as text, never
- * as HTML. Passing null restores the original English content.
+ * as HTML. Passing null restores the shared 404 page's original English content.
  */
-export function createTranslator(doc, englishMessages = {}) {
+export function createTranslator(doc, pageMessages = {}) {
   const originals = new WeakMap();
   let current = null;
 
@@ -217,10 +217,9 @@ export function createTranslator(doc, englishMessages = {}) {
 
   /** Formats a message for text that the script itself writes, such as status messages. */
   function translate(key, params = {}) {
-    const locale = current?.code ?? DEFAULT_LANGUAGE;
+    const locale = doc.documentElement.lang || DEFAULT_LANGUAGE;
     const template =
-      selectForm(current?.messages?.[key], params.count, locale) ??
-      selectForm(englishMessages[key], params.count, "en");
+      selectForm(current?.messages?.[key], params.count, locale) ?? selectForm(pageMessages[key], params.count, locale);
     return formatText(template ?? key, params, locale);
   }
 
@@ -228,7 +227,7 @@ export function createTranslator(doc, englishMessages = {}) {
     apply,
     translate,
     get language() {
-      return current?.code ?? DEFAULT_LANGUAGE;
+      return doc.documentElement.lang || DEFAULT_LANGUAGE;
     },
   };
 }
@@ -400,7 +399,7 @@ function setupFilters(win, translator) {
   apply(false);
 }
 
-async function setupLanguage(win, storage, translator, langBase, version) {
+async function setupLanguage(win, storage, translator, options) {
   const doc = win.document;
   const root = doc.documentElement;
   const picker = doc.querySelector("[data-language-picker]");
@@ -414,6 +413,38 @@ async function setupLanguage(win, storage, translator, langBase, version) {
   const navigator = win.navigator ?? {};
   const requested = navigator.languages?.length ? navigator.languages : [navigator.language];
   const initial = supported.includes(stored) ? stored : negotiateLanguage(requested, supported);
+  picker.hidden = false;
+
+  const rendered = select.querySelector("option[selected]");
+  if (rendered?.dataset.href) {
+    const navigate = options.navigate ?? ((url) => win.location.replace(url));
+    function openSelection() {
+      const url = new URL(select.selectedOptions[0].dataset.href, win.location.href);
+      url.search = win.location.search;
+      url.hash = win.location.hash;
+      navigate(url.href);
+    }
+
+    select.value = rendered.value;
+    select.addEventListener("change", () => {
+      writeSetting(storage, "language", select.value);
+      openSelection();
+    });
+    // Explicit language paths win. Without storage, automatic redirects could trap readers switching to English.
+    if (
+      rendered.value === DEFAULT_LANGUAGE &&
+      initial !== DEFAULT_LANGUAGE &&
+      (initial === stored || writeSetting(storage, "language", initial))
+    ) {
+      select.value = initial;
+      openSelection();
+    }
+    return;
+  }
+
+  // GitHub Pages serves one 404 at arbitrary URLs, so translate it in place.
+  const langBase = options.langBase ?? new URL("../lang/", import.meta.url);
+  const version = options.version ?? assetVersion(import.meta.url);
   let request = 0;
 
   async function change(code, remember) {
@@ -440,7 +471,6 @@ async function setupLanguage(win, storage, translator, langBase, version) {
     doc.dispatchEvent(new win.CustomEvent(LANGUAGE_CHANGE_EVENT));
   }
 
-  picker.hidden = false;
   select.addEventListener("change", () => change(select.value, true));
   // Remember an automatically chosen translation so that the next page can hide untranslated text until it loads.
   await change(initial, !stored && initial !== DEFAULT_LANGUAGE);
@@ -448,19 +478,18 @@ async function setupLanguage(win, storage, translator, langBase, version) {
 
 /**
  * Starts every enhancement on a page. Options: langBase, the URL of the folder with the language files, and version,
- * the cache-busting version for those files; both default to values derived from this script's URL.
+ * the cache-busting version for those files; both default to values derived from this script's URL. Tests can
+ * supply navigate to observe a language switch without loading a new document.
  */
 export async function init(win, options = {}) {
   const doc = win.document;
   const storage = safeStorage(win);
-  const english = parseJson(doc.getElementById("i18n-messages")?.textContent, {});
-  const translator = createTranslator(doc, english);
+  const messages = parseJson(doc.getElementById("i18n-messages")?.textContent, {});
+  const translator = createTranslator(doc, messages);
   setupTheme(win, storage);
   setupCopyButtons(win, translator);
   setupFilters(win, translator);
-  const langBase = options.langBase ?? new URL("../lang/", import.meta.url);
-  const version = options.version ?? assetVersion(import.meta.url);
-  await setupLanguage(win, storage, translator, langBase, version);
+  await setupLanguage(win, storage, translator, options);
   return translator;
 }
 

@@ -52,6 +52,10 @@ class PageParser(HTMLParser):
         self.errors: list[str] = []
         self.ids: list[str] = []
         self.links: list[str] = []
+        self.language = ""
+        self.meta: dict[str, str] = {}
+        self.canonical = ""
+        self.alternates: dict[str, str] = {}
         self.inline_scripts: list[str] = []
         self.data_blocks: list[str] = []
         self.external_scripts = 0
@@ -61,12 +65,20 @@ class PageParser(HTMLParser):
         self._script: list[str] | None = None
 
     def handle_starttag(self, tag, attrs):
-        attributes = dict(attrs)
+        attributes = {key: value or "" for key, value in attrs}
         if tag not in VOID_ELEMENTS:
             self.stack.append(tag)
         if "id" in attributes:
             self.ids.append(attributes["id"])
-        self.links += [attributes[key] for key in ("href", "src") if attributes.get(key)]
+        self.links += [attributes[key] for key in ("href", "src", "data-href") if attributes.get(key)]
+        if tag == "html":
+            self.language = attributes["lang"]
+        if tag == "meta" and "content" in attributes:
+            self.meta[attributes.get("name") or attributes.get("property", "")] = attributes["content"]
+        if tag == "link" and attributes.get("rel") == "canonical":
+            self.canonical = attributes["href"]
+        if tag == "link" and attributes.get("rel") == "alternate":
+            self.alternates[attributes["hreflang"]] = attributes["href"]
         self.inline_styles += "style" in attributes
         self.event_handlers += any(name.startswith("on") for name in attributes)
         if tag == "meta" and attributes.get("http-equiv") == "Content-Security-Policy":
@@ -282,6 +294,8 @@ class SiteBuildTest(unittest.TestCase):
                         target = self.output / parts.path.removeprefix("/project/").lstrip("/")
                     else:
                         target = (path.parent / parts.path) if parts.path else path
+                    if parts.path.endswith("/"):
+                        target /= "index.html"
                     self.assertTrue(target.is_file(), f"missing {target}")
                     if parts.fragment:
                         self.assertIn(parts.fragment, ids[target.resolve()])
@@ -305,27 +319,59 @@ class SiteBuildTest(unittest.TestCase):
                 self.assertEqual(page.inline_styles, 0)
                 self.assertEqual(page.event_handlers, 0)
 
-    def test_pages_embed_the_english_messages_that_site_js_needs(self):
-        english = self.catalog.english.messages
-        expected = {key: value for key, value in english.items() if key.startswith("js.")}
+    def test_pages_embed_the_local_messages_that_site_js_needs(self):
         for path, page in self.parsed.items():
-            with self.subTest(page=path.name):
+            with self.subTest(page=path):
+                messages = self.catalog.english.messages | self.catalog.languages[page.language].messages
+                expected = {key: value for key, value in messages.items() if key.startswith("js.")}
                 self.assertEqual(len(page.data_blocks), 1)
                 self.assertNotIn("<", page.data_blocks[0])
                 self.assertEqual(json.loads(page.data_blocks[0]), expected)
 
+    def test_translations_and_metadata_are_in_the_html_source(self):
+        for code in ("zh-CN", "zh-TW", "ar"):
+            with self.subTest(language=code):
+                language = self.catalog.languages[code]
+                messages = language.messages
+                home = self.output / code / "index.html"
+                source = home.read_text(encoding="utf-8")
+                self.assertIn(f'<html lang="{code}" dir="{language.direction}">', source)
+                self.assertIn(f'<h1 data-i18n="home.title">{messages["home.title"]}</h1>', source)
+                self.assertEqual(self.parsed[home].meta["description"], messages["site.description"])
+                self.assertIn(messages["category.oop.title"], self.parsed[home].meta["keywords"])
+                lesson = self.parsed[self.output / code / "examples" / "rot47.html"]
+                self.assertIn(messages["category.algorithms.title"], lesson.meta["description"])
+                self.assertIn("ROT47", lesson.meta["description"])
+                self.assertNotIn("`", lesson.meta["description"])
+                self.assertIn("std::views::transform", lesson.meta["keywords"])
+
     def test_sitemap_and_canonical_links_use_the_base_url(self):
         sitemap = (self.output / "sitemap.xml").read_text()
-        self.assertIn("<loc>https://example.github.io/project/</loc>", sitemap)
-        self.assertIn("<loc>https://example.github.io/project/examples/rot47.html</loc>", sitemap)
-        page = (self.output / "examples" / "rot47.html").read_text()
-        self.assertIn('<link rel="canonical" href="https://example.github.io/project/examples/rot47.html">', page)
+        base = "https://example.github.io/project/"
+        urls = re.findall(r"<loc>(.*?)</loc>", sitemap)
+        self.assertCountEqual(urls, [self.parsed[self.output / path].canonical for path in self.pages])
+        self.assertNotIn(f"{base}404.html", urls)
+        for path in ("index.html", "examples/rot47.html"):
+            suffix = "" if path == "index.html" else path
+            alternates = {code: f"{base}{code}/{suffix}" for code in self.catalog.languages}
+            alternates["en"] = alternates["x-default"] = base + suffix
+            for language in self.catalog.ordered():
+                root = self.output if language.code == "en" else self.output / language.code
+                page = self.parsed[root / path]
+                with self.subTest(path=root / path):
+                    self.assertEqual(page.canonical, alternates[language.code])
+                    self.assertEqual(page.alternates, alternates)
+                    self.assertEqual(page.meta["og:url"], page.canonical)
+                    self.assertEqual(page.meta["og:description"], page.meta["description"])
+        missing = self.parsed[self.output / "404.html"]
+        self.assertEqual(missing.meta["robots"], "noindex")
+        self.assertFalse(missing.canonical or missing.alternates)
         self.assertRegex((self.output / "404.html").read_text(), r'href="/project/assets/style\.css\?v=[0-9a-f]+"')
 
     def test_home_page_has_one_card_per_lesson(self):
         index = (self.output / "index.html").read_text()
         card_links = re.findall(r'<li class="card"[^>]*><h4[^>]*><a href="([^"]+)">', index)
-        self.assertEqual(sorted(card_links), sorted(self.pages[1:]))
+        self.assertCountEqual(card_links, [path for path in self.pages if path.startswith("examples/")])
 
     def test_every_page_shows_the_version(self):
         for path in self.html_files:
@@ -338,6 +384,7 @@ class BuildInfoTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             info = detect_build_info(Path(tmp), COMMIT, DATE)
         self.assertEqual(info, BuildInfo(DATE, COMMIT))
+        assert info is not None
         self.assertEqual(info.label, f"{DATE} (0123456)")
 
     def test_values_are_validated(self):
@@ -361,6 +408,7 @@ class BuildInfoTest(unittest.TestCase):
             ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
         ).stdout.strip()
         info = detect_build_info(REPO_ROOT)
+        assert info is not None
         self.assertEqual(info.commit, head)
         self.assertRegex(info.date, r"^\d{4}-\d{2}-\d{2}$")
         self.assertEqual(detect_build_info(REPO_ROOT, date="2000-01-01"), BuildInfo("2000-01-01", head))
@@ -429,9 +477,11 @@ class BuildSafetyTest(unittest.TestCase):
             build_site(root=REPO_ROOT, output=output, config_path=CONFIG_PATH)
             self.assertFalse((output / "stale.html").exists())
             self.assertTrue((output / OUTPUT_MARKER).exists())
-            self.assertFalse((output / "sitemap.xml").exists())
-            with self.assertRaisesRegex(LessonError, "--base-url"):
-                build_site(root=REPO_ROOT, output=output, config_path=CONFIG_PATH, base_url="example.com")
+            self.assertEqual(parse(output / "index.html").canonical, "https://doctorlai.github.io/cpp-coding-exercise/")
+            self.assertTrue((output / "sitemap.xml").is_file())
+            for invalid in ("example.com", "https://example.com/?q=x", "https://example.com/#topic"):
+                with self.assertRaisesRegex(LessonError, "--base-url"):
+                    build_site(root=REPO_ROOT, output=output, config_path=CONFIG_PATH, base_url=invalid)
 
     def test_command_line_reports_errors_with_exit_status(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(io.StringIO()) as stderr:
