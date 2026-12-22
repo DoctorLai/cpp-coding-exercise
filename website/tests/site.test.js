@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -271,13 +271,18 @@ describe("language picker", () => {
     assert.equal(window.localStorage.getItem("cpp-coding-exercise:language"), "en");
   });
 
-  it("renders file counts with each language's plural rules and digits", () => {
-    for (const code of ["ru", "pl", "ar", "cs", "bn", "fa"]) {
+  it("renders counts with every language's plural rules and digits", () => {
+    const english = messages("en");
+    for (const file of readdirSync(path.join(site, "lang")).filter((name) => name !== "en.json")) {
+      const code = path.basename(file, ".json");
+      const translated = messages(code);
       const { document } = loadPage(`${code}/examples/smart-ptr.html`);
-      const element = document.querySelector('[data-i18n="lesson.files"]');
-      const count = JSON.parse(element.getAttribute("data-i18n-params")).count;
-      const form = selectForm(messages(code)["lesson.files"], count, code);
-      assert.equal(element.textContent, formatText(form, { count }, code));
+      for (const element of document.querySelectorAll('[data-i18n="lesson.files"], [data-i18n="lesson.lines"]')) {
+        const key = element.getAttribute("data-i18n");
+        const { count } = JSON.parse(element.getAttribute("data-i18n-params"));
+        const form = selectForm(translated[key], count, code) ?? selectForm(english[key], count, "en");
+        assert.equal(element.textContent, formatText(form, { count }, code));
+      }
     }
   });
 
