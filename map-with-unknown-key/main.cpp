@@ -36,7 +36,7 @@ main()
     std::print("Value: '{}'\n", str_value);                          // Should print empty string
     std::print("Map size after access: {}\n", my_string_map.size()); // Should print 1
     assert(str_value.empty());                                       // Default-constructed string is empty
-    assert(my_string_map.size() == 1);                               // The map now contains one entry for
+    assert(my_string_map.size() == 1);                               // The map now contains one entry for 'unknown_key'
 
     // Example with std::unordered_map value type std::string
     std::unordered_map<std::string, std::string> my_string_unordered_map;

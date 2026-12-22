@@ -98,6 +98,8 @@ The website's interface text lives in `website/lang/<code>.json`, one file per l
 - Keep every `{placeholder}` of the English message. Messages that depend on a number are objects keyed by
   [plural category](https://cldr.unicode.org/index/cldr-spec/plural-rules) (`zero`, `one`, `two`, `few`, `many`,
   `other`); `other` is required, and a form may leave out `{count}`, as in "one file".
+- The build picks plural forms and digits in `website/i18n.py`. A language whose rules differ from English also needs a
+  case in `_plural_category` or `_DIGITS`; `npm run test:js` compares every language with JavaScript's `Intl`.
 - Write plain text: the site inserts translations as text, so markup would appear literally.
 - In right-to-left languages, follow every "C++" with a left-to-right mark (U+200E) so that it does not display as
   "++C".
